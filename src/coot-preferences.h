@@ -72,6 +72,20 @@
 #define PREFERENCES_LOAD_SAVED_STATE              51
 // BANDICOOT: "Clear All Labels on Double-Click" (Preferences > Others > Atom Labels)
 #define PREFERENCES_CLEAR_LABELS_DOUBLE_CLICK     52
+// BANDICOOT: "Scale Bond Widths on Zoom", "Scale Atom Balls on Zoom" and
+// "Ball-Stick Ratio" (Preferences > Bonds > Bond Parameters)
+#define PREFERENCES_SCALE_BOND_WIDTH_ON_ZOOM      53
+#define PREFERENCES_SCALE_ATOM_BALLS_ON_ZOOM      54
+#define PREFERENCES_BALL_STICK_RATIO              55
+// BANDICOOT: "Nomenclature Errors" (Preferences > Others > User Interface): how
+// nomenclature errors are handled when coordinates are read. Value is a
+// coot::nomenclature_error_handle_type.
+#define PREFERENCES_NOMENCLATURE_ERRORS           56
+// BANDICOOT: "Ball-and-Stick Representation", "Scale Waters" and "Water Ball
+// Diameter" (Preferences > Bonds > Bond Parameters)
+#define PREFERENCES_BALL_AND_STICK                57
+#define PREFERENCES_SCALE_WATERS                  58
+#define PREFERENCES_WATER_BALL_RATIO              59
 
 #define MODEL_TOOLBAR                              0
 #define MAIN_TOOLBAR                               1

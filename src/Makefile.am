@@ -282,6 +282,9 @@ coot_bin_SOURCES = \
 	main.cc 		 \
 	bandicoot-version.h	 \
 	bandicoot_appkit.h	 \
+	bandicoot-pixel-scale.hh \
+	bandicoot-pixel-scale.cc \
+	bandicoot-text-linux.cc  \
 	bandicoot_refine.cc	 \
 	atom-pull.hh		 \
 	boot-python.hh           \

@@ -205,9 +205,11 @@ int bandicoot_option_pressed(void);
 // and return the texture name (0 on failure). The texture is white text
 // on a transparent background; tint via glColor before drawing. The
 // caller owns the returned texture and must free it with
-// bandicoot_free_text_texture once done drawing. Used as a replacement
-// for the glutStrokeCharacter / glutBitmapCharacter text paths which
-// silently fail in the freeglut shipped on macOS Tahoe.
+// bandicoot_free_text_texture once done drawing. Used in place of the
+// glutStrokeCharacter / glutBitmapCharacter text paths, which silently fail
+// in the freeglut shipped on macOS Tahoe and cannot be scaled on Linux.
+// Defined for macOS in bandicoot_appkit.mm and for Linux in
+// bandicoot-text-linux.cc.
 unsigned int bandicoot_make_text_texture(const char *text,
                                          double point_size,
                                          int *out_width,
@@ -215,9 +217,9 @@ unsigned int bandicoot_make_text_texture(const char *text,
 void bandicoot_free_text_texture(unsigned int tex);
 
 // Draw UTF-8 `text` at the current GL raster position as a screen-aligned,
-// pixel-sized textured quad, roughly `point_size` physical pixels tall. macOS
-// replacement for the glutBitmapCharacter path (freeglut is no longer linked;
-// bitmap glyphs are what Coot used GLUT for). The glyph texture is tinted with
+// pixel-sized textured quad, roughly `point_size` physical pixels tall on a
+// double-density macOS screen (Linux scales it to the desktop). Used in place
+// of the glutBitmapCharacter path. The glyph texture is tinted with
 // the current glColor; all touched GL state (matrices, enables, bound texture)
 // is saved and restored. No-op if the current raster position is invalid
 // (e.g. clipped). Call immediately after glRasterPos*().

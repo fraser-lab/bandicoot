@@ -19,10 +19,12 @@
 #   6. Optionally adds the install's bin/ to PATH by writing a tagged
 #      `export PATH=...` line to your shell rc (use --add-to-path).
 #
-# On Linux, steps 1 and 2 do not apply and step 5 registers the app with the
-# desktop's application menu.
+# On Linux, steps 1 and 2 do not apply, step 3 checks for the system libraries
+# the tarball relies on (offering to install missing ones with apt), and step 5
+# registers the app with the desktop's application menu.
 #
-# Idempotent: re-running is safe. Never uses sudo.
+# Idempotent: re-running is safe. Uses sudo only to install missing system
+# libraries on Linux, and only after asking.
 #
 # Exit code is 0 on success; non-zero if a prerequisite was missing
 # (Bandicoot may still launch but some features won't work).
@@ -184,6 +186,116 @@ fi
 # the install tree (lib/), so this script no longer needs to verify
 # that the user has them installed via conda. Miniconda is still the
 # build environment for those libraries, but end users don't need it.
+
+# ----------------------------------------------------------------------
+# 3b. Linux: the system libraries the tarball relies on
+# ----------------------------------------------------------------------
+# The C library, OpenGL, X11, fontconfig and the like are left to the system,
+# since they must match its kernel, drivers and desktop; a minimal install can
+# lack some of them. Name what is missing and offer to install it.
+
+# The libraries the bundled programs and libraries need but cannot find.
+missing_system_libs() {
+    { find "$INSTALL_DIR/bin" "$INSTALL_DIR/libexec" -type f
+      # a wheel's libraries carry their own dependencies
+      find "$INSTALL_DIR/lib" -type f -name '*.so*' -not -path '*/site-packages/*/*'
+    } 2>/dev/null | while IFS= read -r f; do
+        [ "$(head -c 4 "$f" 2>/dev/null | od -An -c | tr -d ' ')" = '177ELF' ] || continue
+        ldd "$f" 2>/dev/null | awk '/=> not found/ {print $1}'
+    done | sort -u
+}
+
+# Debian / Ubuntu package names that may provide a library, most likely first.
+lib_package_candidates() {   # <soname>
+    local so="$1" base ver name
+    case "$so" in
+        ld-linux*|libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|\
+        libutil.so.*|libanl.so.*|libmvec.so.*|libBrokenLocale.so.*|libthread_db.so.*)
+                            echo libc6; return ;;
+        libcrypt.so.1)      echo libcrypt1; return ;;
+        libnsl.so.2)        echo libnsl2; return ;;
+        libz.so.1)          echo zlib1g; return ;;
+        libharfbuzz.so.0)   echo libharfbuzz0b; return ;;
+        libGLdispatch.so.0) echo libglvnd0; return ;;
+        libGLESv2.so.2)     echo libgles2; return ;;
+        libGLESv1_CM.so.1)  echo libgles1; return ;;
+        libglapi.so.0)      echo "libglapi0 libglapi-mesa"; return ;;
+        libGLU.so.1)        echo libglu1-mesa; return ;;
+    esac
+    # Debian's rule: the name in lower case with "_" as "-", then the major
+    # version, with a "-" between them when the name ends in a digit
+    base="${so%%.so*}"
+    ver="${so#*.so.}"
+    [ "$ver" = "$so" ] && ver="" || ver="${ver%%.*}"
+    name="$(printf '%s' "$base" | tr 'A-Z_' 'a-z-')"
+    case "$name" in *[0-9]) [ -n "$ver" ] && name="${name}-" ;; esac
+    # libraries renamed in the 64-bit time_t transition carry a t64 suffix
+    echo "${name}${ver}t64 ${name}${ver}"
+}
+
+if [ "$OS" = "Linux" ]; then
+    echo "$ARROW Checking the system libraries Bandicoot needs..."
+    MISSING_LIBS="$(missing_system_libs)"
+    if [ -z "$MISSING_LIBS" ]; then
+        echo "    $CHECK all present"
+    else
+        echo "    $WARN missing from this system:" >&2
+        for so in $MISSING_LIBS; do echo "        $so" >&2; done
+        if command -v apt-cache >/dev/null 2>&1 && command -v dpkg >/dev/null 2>&1; then
+            # an x86_64 build on another architecture needs the amd64 packages
+            ARCH_SUFFIX=""
+            [ "$(dpkg --print-architecture 2>/dev/null)" = "amd64" ] || ARCH_SUFFIX=":amd64"
+            PKGS=""
+            UNKNOWN=""
+            for so in $MISSING_LIBS; do
+                found=""
+                for p in $(lib_package_candidates "$so"); do
+                    if apt-cache show "$p$ARCH_SUFFIX" >/dev/null 2>&1; then
+                        found="$p$ARCH_SUFFIX"
+                        break
+                    fi
+                done
+                if [ -n "$found" ]; then
+                    case " $PKGS " in *" $found "*) ;; *) PKGS="$PKGS $found" ;; esac
+                else
+                    UNKNOWN="$UNKNOWN $so"
+                fi
+            done
+            if [ -n "$PKGS" ]; then
+                echo "    They are in these packages:$PKGS" >&2
+                echo "    To install them:  sudo apt-get install$PKGS" >&2
+                answer=""
+                if [ -t 0 ] && command -v sudo >/dev/null 2>&1; then
+                    read -r -p "    Install them now? [y/N] " answer
+                fi
+                case "$answer" in
+                    y|Y|yes|Yes|YES)
+                        # apt shows what else it would install or upgrade, and asks again
+                        sudo apt-get install $PKGS
+                        MISSING_LIBS="$(missing_system_libs)"
+                        if [ -z "$MISSING_LIBS" ]; then
+                            echo "    $CHECK all present now"
+                            UNKNOWN=""
+                        else
+                            echo "    $WARN still missing:" $MISSING_LIBS >&2
+                            note_problem
+                        fi
+                        ;;
+                    *)
+                        note_problem
+                        ;;
+                esac
+            fi
+            if [ -n "$UNKNOWN" ]; then
+                echo "    $WARN no package found for:$UNKNOWN" >&2
+                note_problem
+            fi
+        else
+            echo "    Install them with your distribution's package manager." >&2
+            note_problem
+        fi
+    fi
+fi
 
 # ----------------------------------------------------------------------
 # 4. regenerate gdk-pixbuf loaders.cache for the bundled loaders

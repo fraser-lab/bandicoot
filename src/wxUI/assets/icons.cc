@@ -1,10 +1,12 @@
 // src/wxUI/assets/icons.cc
 
 #include "wxUI/assets/icons.hh"
+#include "bandicoot-pixel-scale.hh"
 
 #include <wx/filename.h>
 #include <wx/image.h>
 
+#include <cmath>
 #include <iostream>
 
 namespace wxui {
@@ -17,13 +19,19 @@ void set_icon_directory(const wxString &dir) {
    icon_directory = dir;
 }
 
-wxBitmapBundle icon(const wxString &file_name, const wxSize &size) {
+wxSize scaled_icon_size(const wxSize &size) {
+   double s = bandicoot_pixel_scale();
+   return wxSize(int(std::lround(size.x * s)), int(std::lround(size.y * s)));
+}
+
+wxBitmapBundle icon(const wxString &file_name, const wxSize &size_in) {
 
    wxFileName path(icon_directory, file_name);
    if (! path.FileExists()) {
       std::cout << "WARNING:: icon not found: " << path.GetFullPath().utf8_string() << std::endl;
       return wxBitmapBundle();
    }
+   wxSize size = scaled_icon_size(size_in);
    if (path.GetExt().Lower() == "svg")
       return wxBitmapBundle::FromSVGFile(path.GetFullPath(), size);
 

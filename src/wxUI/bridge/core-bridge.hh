@@ -78,10 +78,13 @@ int bandicoot_core_sidebar_icon_size();
 void bandicoot_core_save_sidebar_icon_size(int points);
 
 // The top toolbar as the user last arranged it: style 1 icons, 2 icons and
-// text, 3 text, and the ids of the items after the fixed ones, in order. False
+// text (3, text, from older saves), and the ids of the items after the fixed ones, in order. False
 // if it has never been saved.
 bool bandicoot_core_top_toolbar(int &style, std::vector<std::string> &ids);
 void bandicoot_core_save_top_toolbar(int style, const std::vector<std::string> &ids);
+// The top toolbar icon size in points; 0 if none is saved.
+int bandicoot_core_top_toolbar_icon_size();
+void bandicoot_core_save_top_toolbar_icon_size(int points);
 
 // Whether this build has an optional capability, e.g. "enhanced_ligand_tools"
 // (the ligand tools that need RDKit).
@@ -508,6 +511,12 @@ void bandicoot_core_set_load_saved_state(int when);
 struct bandicoot_display_preferences {
    int bond_width = 0;                       // pixels, 1 to 20
    bool scale_bond_width_to_occupancy = false;
+   bool scale_bond_width_on_zoom = false;    // sticks keep their size in the model
+   bool scale_atom_balls_on_zoom = false;    // balls keep their size in the model
+   float ball_stick_ratio = 1;               // ball diameter / bond width, 1 to 10
+   bool ball_and_stick = false;              // off: balls drawn at the bond width
+   bool scale_waters = false;                // waters and ions use water_ball_ratio
+   float water_ball_ratio = 1.5;             // water ball diameter / bond width, 1 to 10
    int bond_scheme = -1;                     // in bandicoot_core_bond_scheme_labels(), -1 if none fits
    float bond_colour_rotation = 0;           // a new molecule's turn of the colour map
    bool carbons_only = false;
@@ -527,6 +536,12 @@ bandicoot_display_preferences bandicoot_core_display_preference_defaults();
 std::vector<std::string> bandicoot_core_bond_scheme_labels();
 void bandicoot_core_set_default_bond_width(int pixels);
 void bandicoot_core_set_scale_bond_width_to_occupancy(bool on);
+void bandicoot_core_set_scale_bond_width_on_zoom(bool on);
+void bandicoot_core_set_scale_atom_balls_on_zoom(bool on);
+void bandicoot_core_set_ball_stick_ratio(float ratio);
+void bandicoot_core_set_ball_and_stick(bool on);
+void bandicoot_core_set_scale_waters(bool on);
+void bandicoot_core_set_water_ball_ratio(float ratio);
 void bandicoot_core_set_default_bond_scheme(int index);
 void bandicoot_core_set_bond_colour_rotation_on_read(float degrees);
 void bandicoot_core_set_carbons_only_preference(bool on);
@@ -566,6 +581,9 @@ struct bandicoot_other_preferences {
    bool crosshairs = false;
    bool label_on_recentre = false;
    bool clear_labels_on_double_click = true;
+   // nomenclature errors in coordinates being read: 0 auto-correct, 1 ignore,
+   // 2 prompt (the values of coot::nomenclature_error_handle_type)
+   int nomenclature_errors = 2;
    bandicoot_rgb symmetry_label_colour;
 };
 bandicoot_other_preferences bandicoot_core_other_preferences();
@@ -593,6 +611,7 @@ void bandicoot_core_set_ligand_behaviour(bool auto_rename, bool ask_rename, bool
 void bandicoot_core_set_clipping(float clipping);
 void bandicoot_core_set_crosshairs(bool on);
 void bandicoot_core_set_clear_labels_on_double_click(bool on);
+void bandicoot_core_set_nomenclature_errors(int mode);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues

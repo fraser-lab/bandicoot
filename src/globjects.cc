@@ -60,6 +60,7 @@
 
 #ifdef __APPLE__
 #include "bandicoot_appkit.h"
+#include "bandicoot-pixel-scale.hh"
 #endif
 
 #ifdef WINDOWS_MINGW
@@ -244,10 +245,8 @@ short int graphics_info_t::model_toolbar_show_hide_state = 1;
 // the refinement toolbar position
 short int graphics_info_t::model_toolbar_position_state = coot::model_toolbar::RIGHT;
 
-// the refinement toolbar style -- 1=icons, 2=icons+text, 3=text. Bandicoot
-// defaults to icons+text so button labels are visible on first launch
-// without the user having to flip a preference.
-short int graphics_info_t::model_toolbar_style_state = 2;
+// the refinement toolbar style -- 1=icons, 2=icons+text, 3=text
+short int graphics_info_t::model_toolbar_style_state = 1;
 
 // the main toolbar show/hide
 short int graphics_info_t::main_toolbar_show_hide_state = 1;
@@ -566,11 +565,10 @@ coot::colour_holder graphics_info_t::font_colour = coot::colour_holder(1.0, 0.8,
 coot::colour_holder graphics_info_t::symmetry_label_colour = coot::colour_holder(0.7, 0.7, 1.0);
 int graphics_info_t::clear_labels_on_double_click_flag = 1;
 
-#ifdef __APPLE__
-// On macOS the bitmap-text path (glRasterPos3f + glutBitmapCharacter) renders
-// invisibly through GtkGLExt-Quartz's backing layer -- atom labels and axis
-// x/y/z markers never appear. The stroke-characters path uses regular 3D GL
-// primitives (glutStrokeCharacter inside a glPushMatrix transform) and works.
+#ifdef BANDICOOT_TEXT_TEXTURES
+// Labels are drawn from text textures placed in the 3D view (the "stroke"
+// path), so they keep their size relative to the view, as on every platform
+// with text textures.
 bool      graphics_info_t::stroke_characters = true;
 #else
 bool      graphics_info_t::stroke_characters = false;
@@ -993,6 +991,12 @@ float     graphics_info_t::rotate_colour_map_for_map = 14.0;  // degrees
 float     graphics_info_t::altloc_conf_a_colour_offset = 20.0;  // degrees
 float     graphics_info_t::altloc_colour_difference    = 20.0;  // degrees
 bool      graphics_info_t::scale_bond_width_to_occupancy = true;
+bool      graphics_info_t::scale_bond_width_on_zoom = false;
+bool      graphics_info_t::scale_atom_balls_on_zoom = true;
+float     graphics_info_t::ball_stick_ratio = 1.0;
+bool      graphics_info_t::ball_and_stick = false;
+bool      graphics_info_t::scale_waters = false;
+float     graphics_info_t::water_ball_ratio = 1.5;
 
 // cell colour
 coot::colour_holder graphics_info_t::cell_colour =
@@ -3904,7 +3908,7 @@ draw_axes(GL_matrix &m) {
       glMultMatrixf(mat_p);
 
 
-      glLineWidth(1.0);
+      bandicoot_line_width(1.0);
 
 //       std::cout << endl;
 //       std::cout << "( " << mat_p[0] << " " << mat_p[1]
@@ -4467,9 +4471,9 @@ void test_object() {
       for (unsigned int ic=0; ic<colours.size(); ic++) {
 	 set_bond_colour(colours[ic]);
 	 if (ic == 2)
-	    glLineWidth(2.0);
+	    bandicoot_line_width(2.0);
 	 else
-	    glLineWidth(5.0);
+	    bandicoot_line_width(5.0);
 
 	 glBegin(GL_LINES);
 	 for (int i=0; i<n; i++) {

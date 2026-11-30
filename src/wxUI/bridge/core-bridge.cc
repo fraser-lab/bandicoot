@@ -286,6 +286,17 @@ void bandicoot_core_save_top_toolbar(int style, const std::vector<std::string> &
    bandicoot_save_top_toolbar(style, ids);
 }
 
+int bandicoot_load_top_toolbar_icon_size();
+void bandicoot_save_top_toolbar_icon_size(int points);
+
+int bandicoot_core_top_toolbar_icon_size() {
+   return bandicoot_load_top_toolbar_icon_size();
+}
+
+void bandicoot_core_save_top_toolbar_icon_size(int points) {
+   bandicoot_save_top_toolbar_icon_size(points);
+}
+
 bool bandicoot_core_has_capability(const std::string &capability) {
    if (capability == "enhanced_ligand_tools")
       return enhanced_ligand_coot_p();
@@ -1355,6 +1366,12 @@ bandicoot_display_preferences bandicoot_core_display_preferences() {
    bandicoot_display_preferences p;
    p.bond_width = graphics_info_t::default_bond_width;
    p.scale_bond_width_to_occupancy = graphics_info_t::scale_bond_width_to_occupancy;
+   p.scale_bond_width_on_zoom = graphics_info_t::scale_bond_width_on_zoom;
+   p.scale_atom_balls_on_zoom = graphics_info_t::scale_atom_balls_on_zoom;
+   p.ball_stick_ratio = graphics_info_t::ball_stick_ratio;
+   p.ball_and_stick = graphics_info_t::ball_and_stick;
+   p.scale_waters = graphics_info_t::scale_waters;
+   p.water_ball_ratio = graphics_info_t::water_ball_ratio;
    p.bond_scheme = bandicoot_bond_scheme_row(graphics_info_t::default_bonds_box_type);
    p.bond_colour_rotation = graphics_info_t::rotate_colour_map_on_read_pdb;
    p.carbons_only = graphics_info_t::rotate_colour_map_on_read_pdb_c_only_flag;
@@ -1382,6 +1399,14 @@ bandicoot_display_preferences bandicoot_core_display_preference_defaults() {
    d.bond_width = default_int(PREFERENCES_BONDS_THICKNESS, now.bond_width);
    d.scale_bond_width_to_occupancy = default_int(PREFERENCES_SCALE_BOND_WIDTH_TO_OCCUPANCY,
                                                  now.scale_bond_width_to_occupancy) != 0;
+   d.scale_bond_width_on_zoom = default_int(PREFERENCES_SCALE_BOND_WIDTH_ON_ZOOM,
+                                            now.scale_bond_width_on_zoom) != 0;
+   d.scale_atom_balls_on_zoom = default_int(PREFERENCES_SCALE_ATOM_BALLS_ON_ZOOM,
+                                            now.scale_atom_balls_on_zoom) != 0;
+   d.ball_stick_ratio = default_float(PREFERENCES_BALL_STICK_RATIO, now.ball_stick_ratio);
+   d.ball_and_stick = default_int(PREFERENCES_BALL_AND_STICK, now.ball_and_stick) != 0;
+   d.scale_waters = default_int(PREFERENCES_SCALE_WATERS, now.scale_waters) != 0;
+   d.water_ball_ratio = default_float(PREFERENCES_WATER_BALL_RATIO, now.water_ball_ratio);
    const coot::preference_info_t *scheme = preference_default(PREFERENCES_DEFAULT_BOND_DISPLAY_SCHEME);
    d.bond_scheme = scheme ? bandicoot_bond_scheme_row(scheme->ivalue1) : now.bond_scheme;
    d.bond_colour_rotation = default_float(PREFERENCES_BOND_COLOURS_MAP_ROTATION, now.bond_colour_rotation);
@@ -1423,6 +1448,36 @@ void bandicoot_core_set_default_bond_width(int pixels) {
 void bandicoot_core_set_scale_bond_width_to_occupancy(bool on) {
    preferences_internal_change_value_int(PREFERENCES_SCALE_BOND_WIDTH_TO_OCCUPANCY, on ? 1 : 0);
    set_scale_bond_width_to_occupancy(on ? 1 : 0);
+}
+
+void bandicoot_core_set_scale_bond_width_on_zoom(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_SCALE_BOND_WIDTH_ON_ZOOM, on ? 1 : 0);
+   set_scale_bond_width_on_zoom(on ? 1 : 0);
+}
+
+void bandicoot_core_set_scale_atom_balls_on_zoom(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_SCALE_ATOM_BALLS_ON_ZOOM, on ? 1 : 0);
+   set_scale_atom_balls_on_zoom(on ? 1 : 0);
+}
+
+void bandicoot_core_set_ball_stick_ratio(float ratio) {
+   preferences_internal_change_value_float(PREFERENCES_BALL_STICK_RATIO, ratio);
+   set_ball_stick_ratio(ratio);
+}
+
+void bandicoot_core_set_ball_and_stick(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_BALL_AND_STICK, on ? 1 : 0);
+   set_ball_and_stick_representation(on ? 1 : 0);
+}
+
+void bandicoot_core_set_scale_waters(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_SCALE_WATERS, on ? 1 : 0);
+   set_scale_waters(on ? 1 : 0);
+}
+
+void bandicoot_core_set_water_ball_ratio(float ratio) {
+   preferences_internal_change_value_float(PREFERENCES_WATER_BALL_RATIO, ratio);
+   set_water_ball_ratio(ratio);
 }
 
 void bandicoot_core_set_default_bond_scheme(int index) {
@@ -1556,6 +1611,7 @@ bandicoot_other_preferences bandicoot_core_other_preferences() {
    p.crosshairs = graphics_info_t::draw_crosshairs_flag != 0;
    p.label_on_recentre = graphics_info_t::label_atom_on_recentre_flag != 0;
    p.clear_labels_on_double_click = graphics_info_t::clear_labels_on_double_click_flag != 0;
+   p.nomenclature_errors = graphics_info_t::nomenclature_errors_mode;
    p.symmetry_label_colour.r = graphics_info_t::symmetry_label_colour.red;
    p.symmetry_label_colour.g = graphics_info_t::symmetry_label_colour.green;
    p.symmetry_label_colour.b = graphics_info_t::symmetry_label_colour.blue;
@@ -1596,6 +1652,7 @@ bandicoot_other_preferences bandicoot_core_other_preference_defaults() {
    d.crosshairs = default_int(PREFERENCES_CROSSHAIRS, 0) != 0;
    d.label_on_recentre = default_int(PREFERENCES_LABEL_ON_RECENTRE, 1) != 0;
    d.clear_labels_on_double_click = default_int(PREFERENCES_CLEAR_LABELS_DOUBLE_CLICK, 1) != 0;
+   d.nomenclature_errors = default_int(PREFERENCES_NOMENCLATURE_ERRORS, coot::PROMPT);
    const coot::preference_info_t *sc = preference_default(PREFERENCES_SYMM_LABEL_COLOUR);
    if (sc) {
       d.symmetry_label_colour.r = sc->fvalue1;
@@ -1623,6 +1680,14 @@ void bandicoot_core_set_crosshairs(bool on) {
    set_draw_crosshairs(on ? 1 : 0);
    // Coot redraws only when they come on
    graphics_draw();
+}
+
+void bandicoot_core_set_nomenclature_errors(int mode) {
+   const char *name = "prompt";
+   if (mode == coot::AUTO_CORRECT) name = "auto-correct";
+   if (mode == coot::IGNORE) name = "ignore";
+   preferences_internal_change_value_int(PREFERENCES_NOMENCLATURE_ERRORS, mode);
+   set_nomenclature_errors_on_read(name);
 }
 
 void bandicoot_core_set_clear_labels_on_double_click(bool on) {

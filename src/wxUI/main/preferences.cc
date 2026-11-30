@@ -1,6 +1,7 @@
 // src/wxUI/main/preferences.cc
 
 #include "wxUI/main/preferences.hh"
+#include "wxUI/main/top-toolbar.hh"
 #include "wxUI/bridge/core-bridge.hh"
 #include "wxUI/assets/icons.hh"
 #include "wxUI/assets/palette.hh"
@@ -15,9 +16,10 @@
 #include <wx/dcmemory.h>
 #include <wx/dialog.h>
 #include <wx/dirdlg.h>
-#include <wx/notebook.h>
+#include <wx/aui/auibook.h>
 #include <wx/radiobut.h>
 #include <wx/scrolwin.h>
+#include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/slider.h>
 #include <wx/spinctrl.h>
@@ -47,8 +49,20 @@ void heading(wxWindow *page, wxBoxSizer *col, const wxString &text) {
    col->Add(new wxStaticText(page, wxID_ANY, text), 0, wxALIGN_CENTER | wxBOTTOM, 10);
 }
 
+// A tab's page scrolls when the window is too small to show all of it.
+wxScrolledWindow *scrolling_page(wxWindow *parent) {
+   wxScrolledWindow *page = new wxScrolledWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                                 wxHSCROLL | wxVSCROLL);
+   page->SetScrollRate(10, 10);
+   page->SetBackgroundColour(palette::face());
+   // without a small minimum the layout would give the page all it asks for
+   // and clip it, rather than let it scroll
+   page->SetMinSize(page->FromDIP(wxSize(100, 100)));
+   return page;
+}
+
 wxPanel *new_page(wxWindow *parent, wxBoxSizer *&col) {
-   wxPanel *page = new wxPanel(parent);
+   wxPanel *page = scrolling_page(parent);
    col = new wxBoxSizer(wxVERTICAL);
    wxBoxSizer *pad = new wxBoxSizer(wxVERTICAL);
    pad->Add(col, 1, wxEXPAND | wxALL, 12);
@@ -130,6 +144,54 @@ YesNo panel_yes_no(wxStaticBoxSizer *box, const wxString &question, std::functio
    return yn;
 }
 
+// A panel holding a Yes / No switch and a slider, each on one line after its
+// label; the slider and its label are greyed while the switch is No.
+struct SwitchedSlider {
+   YesNo yn;
+   wxStaticText *slider_label;
+   StepSlider *slider;
+   void set(bool on, double value) {
+      yn.set(on);
+      slider->set_value(value);
+      slider_label->Enable(on);
+      slider->Enable(on);
+   }
+};
+
+SwitchedSlider switched_slider(wxWindow *page, wxBoxSizer *col, const wxString &title,
+                               const wxString &switch_label, const wxString &slider_label,
+                               double min, double max, double step, double value, int decimals,
+                               std::function<void(bool)> switched, std::function<void(double)> slid) {
+   wxStaticBoxSizer *box = panel(page, col, title);
+   wxWindow *b = box->GetStaticBox();
+   SwitchedSlider s;
+   wxFlexGridSizer *grid = new wxFlexGridSizer(2, 4, 8);
+   grid->AddGrowableCol(1);
+
+   grid->Add(new wxStaticText(b, wxID_ANY, switch_label), 0, wxALIGN_CENTER_VERTICAL);
+   s.yn.yes = new wxRadioButton(b, wxID_ANY, "Yes", wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+   s.yn.no = new wxRadioButton(b, wxID_ANY, "No");
+   wxBoxSizer *choices = new wxBoxSizer(wxHORIZONTAL);
+   choices->Add(s.yn.yes, 0, wxALIGN_CENTER_VERTICAL);
+   choices->AddSpacer(12);
+   choices->Add(s.yn.no, 0, wxALIGN_CENTER_VERTICAL);
+   grid->Add(choices, 0, wxALIGN_CENTER_VERTICAL);
+
+   s.slider_label = new wxStaticText(b, wxID_ANY, slider_label);
+   s.slider = new StepSlider(b, min, max, step, value, decimals);
+   grid->Add(s.slider_label, 0, wxALIGN_CENTER_VERTICAL);
+   grid->Add(s.slider, 1, wxEXPAND);
+   box->Add(grid, 0, wxEXPAND | wxALL, 4);
+
+   wxStaticText *l = s.slider_label;
+   StepSlider *sl = s.slider;
+   auto greying = [l, sl](bool on) { l->Enable(on); sl->Enable(on); };
+   on_choose(s.yn.yes, [switched, greying]() { greying(true); switched(true); });
+   on_choose(s.yn.no, [switched, greying]() { greying(false); switched(false); });
+   s.slider->on_change = slid;
+   return s;
+}
+
 wxBitmap swatch(const bandicoot_rgb &c) {
    wxBitmap bm(36, 16);
    wxMemoryDC dc(bm);
@@ -192,14 +254,22 @@ public:
                  wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
         hooks(hooks) {
       SetBackgroundColour(palette::face());
+      // kept small so the window can be shrunk freely; the contents scroll
+      SetMinSize(FromDIP(wxSize(400, 300)));
 
       wxBoxSizer *body = new wxBoxSizer(wxHORIZONTAL);
-      wxPanel *categories = new wxPanel(this);
+      // the category column scrolls too, so a short window keeps its buttons row
+      wxScrolledWindow *categories = new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition,
+                                                          wxDefaultSize, wxVSCROLL);
+      categories->SetScrollRate(0, 10);
+      categories->SetBackgroundColour(palette::face());
       wxBoxSizer *cat_col = new wxBoxSizer(wxVERTICAL);
       categories->SetSizer(cat_col);
       body->Add(categories, 0, wxEXPAND | wxALL, 8);
 
-      notebook = new wxNotebook(this, wxID_ANY);
+      // tabs keep their full titles; arrows scroll the row when it does not fit
+      notebook = new wxAuiNotebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                   wxAUI_NB_TOP | wxAUI_NB_SCROLL_BUTTONS);
       body->Add(notebook, 1, wxEXPAND | wxTOP | wxRIGHT | wxBOTTOM, 8);
 
       // the categories whose tabs are not here yet stay greyed
@@ -221,6 +291,8 @@ public:
          b->Bind(wxEVT_BUTTON, [this, index](wxCommandEvent &) { show_category(index); });
          category_buttons.push_back(b);
       }
+      categories->SetMinSize(wxSize(cat_col->GetMinSize().x + wxSystemSettings::GetMetric(wxSYS_VSCROLL_X),
+                                    FromDIP(50)));
 
       wxBoxSizer *buttons = new wxBoxSizer(wxHORIZONTAL);
       wxButton *reset = new wxButton(this, wxID_ANY, "Reset Defaults");
@@ -253,11 +325,16 @@ public:
    void refresh() {
       for (auto &f : refreshers) f();
       Layout();
+      // a page's contents can change size on refresh; its scroll area follows
+      for (size_t i = 0; i < notebook->GetPageCount(); i++) {
+         wxScrolledWindow *page = dynamic_cast<wxScrolledWindow *>(notebook->GetPage(i));
+         if (page) page->FitInside();
+      }
    }
 
 private:
    PreferencesHooks hooks;
-   wxNotebook *notebook;
+   wxAuiNotebook *notebook;
    std::vector<ToolbarButton *> category_buttons;
    std::vector<std::function<void()>> refreshers;
 
@@ -270,7 +347,7 @@ private:
       std::vector<std::pair<wxPanel *, wxString>> pages;
       switch (index) {
       case 0:
-         pages = { dialogs_page(), toolbar_page(), recentring_page(), hid_page() };
+         pages = { dialogs_page(), toolbar_page(), top_toolbar_page(), recentring_page(), hid_page() };
          break;
       case 1: pages = { bond_parameters_page(), bond_colours_page(), cis_peptides_page() }; break;
       case 2: pages = { map_parameters_page(), map_colours_page(), map_drag_page() }; break;
@@ -282,7 +359,11 @@ private:
          break;
       default: break;
       }
-      for (auto &p : pages) notebook->AddPage(p.first, p.second);
+      for (auto &p : pages) {
+         notebook->AddPage(p.first, p.second);
+         notebook->SetPageToolTip(notebook->GetPageCount() - 1, p.second);
+      }
+      notebook->SetSelection(0);
       refresh();
    }
 
@@ -385,7 +466,7 @@ private:
    // ---- General > Refinement Toolbar (the sidebar)
 
    std::pair<wxPanel *, wxString> toolbar_page() {
-      wxPanel *page = new wxPanel(notebook);
+      wxPanel *page = scrolling_page(notebook);
       wxBoxSizer *cols = new wxBoxSizer(wxHORIZONTAL);
       wxBoxSizer *left = new wxBoxSizer(wxVERTICAL);
       wxBoxSizer *right = new wxBoxSizer(wxVERTICAL);
@@ -526,6 +607,87 @@ private:
       return { page, "Refinement Toolbar" };
    }
 
+   // ---- General > Top Toolbar
+
+   std::pair<wxPanel *, wxString> top_toolbar_page() {
+      wxPanel *page = scrolling_page(notebook);
+      wxBoxSizer *cols = new wxBoxSizer(wxHORIZONTAL);
+      wxBoxSizer *left = new wxBoxSizer(wxVERTICAL);
+      wxBoxSizer *right = new wxBoxSizer(wxVERTICAL);
+      cols->Add(left, 1, wxEXPAND | wxALL, 12);
+      cols->Add(right, 1, wxEXPAND | wxTOP | wxRIGHT | wxBOTTOM, 12);
+      page->SetSizer(cols);
+
+      // the same styles as the toolbar's right-click menu
+      wxStaticBoxSizer *style = frame(page, "Toolbar Style");
+      wxWindow *sb = style->GetStaticBox();
+      wxRadioButton *style_icons = new wxRadioButton(sb, wxID_ANY, "Icons only (default)", wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+      wxRadioButton *style_both = new wxRadioButton(sb, wxID_ANY, "Icons and Text");
+      for (wxRadioButton *r : { style_icons, style_both }) style->Add(r, 0, wxALL, 4);
+      left->Add(style, 0, wxEXPAND | wxBOTTOM, 10);
+      on_choose(style_icons, []() { wxui::set_top_toolbar_style(1); });
+      on_choose(style_both, []() { wxui::set_top_toolbar_style(2); });
+
+      wxStaticBoxSizer *size = frame(page, "Icon Size");
+      wxWindow *zb = size->GetStaticBox();
+      const int sizes[] = { 20, 24, 28, 32 };
+      std::vector<wxRadioButton *> size_radios;
+      for (int i = 0; i < 4; i++) {
+         wxString label = wxString::Format("%d pt", sizes[i]);
+         if (sizes[i] == 24) label += " (default)";
+         wxRadioButton *r = new wxRadioButton(zb, wxID_ANY, label, wxDefaultPosition, wxDefaultSize,
+                                              i == 0 ? wxRB_GROUP : 0);
+         size->Add(r, 0, wxALL, 4);
+         size_radios.push_back(r);
+         int points = sizes[i];
+         on_choose(r, [points]() { wxui::set_top_toolbar_icon_size(points); });
+      }
+      left->Add(size, 0, wxEXPAND);
+
+      // the tools after the fixed ones; Customize Toolbar... shows the same set
+      wxStaticBoxSizer *content = frame(page, "Toolbar Content");
+      wxWindow *cb = content->GetStaticBox();
+      wxScrolledWindow *list = new wxScrolledWindow(cb, wxID_ANY, wxDefaultPosition, wxSize(-1, 260),
+                                                    wxVSCROLL | wxBORDER_THEME);
+      list->SetBackgroundColour(*wxWHITE);
+      list->SetScrollRate(0, 10);
+      wxBoxSizer *items = new wxBoxSizer(wxVERTICAL);
+      std::vector<std::pair<std::string, wxCheckBox *>> boxes;
+      for (const wxui::TopToolbarTool &t : wxui::top_toolbar_tools()) {
+         wxBoxSizer *row = new wxBoxSizer(wxHORIZONTAL);
+         wxCheckBox *box = new wxCheckBox(list, wxID_ANY, wxEmptyString);
+         row->Add(box, 0, wxALIGN_CENTER_VERTICAL);
+         wxBitmapBundle b = icon(wxString::FromUTF8(t.icon), wxSize(20, 20));
+         if (b.IsOk())
+            row->Add(new wxStaticBitmap(list, wxID_ANY, b), 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
+         else
+            row->AddSpacer(26);
+         row->Add(new wxStaticText(list, wxID_ANY, wxString::FromUTF8(t.label)), 0,
+                  wxALIGN_CENTER_VERTICAL | wxLEFT, 8);
+         items->Add(row, 0, wxALL, 4);
+         std::string id = t.id;
+         box->Bind(wxEVT_CHECKBOX, [box, id](wxCommandEvent &) {
+            wxui::set_top_toolbar_tool_shown(id, box->IsChecked());
+         });
+         boxes.push_back({ id, box });
+      }
+      list->SetSizer(items);
+      content->Add(list, 1, wxEXPAND);
+      right->Add(content, 1, wxEXPAND);
+
+      refreshers.push_back([=]() {
+         int st = wxui::top_toolbar_style();
+         style_icons->SetValue(st != 2);
+         style_both->SetValue(st == 2);
+         int points = wxui::top_toolbar_icon_size();
+         for (int i = 0; i < 4; i++) size_radios[i]->SetValue(sizes[i] == points);
+         for (const wxui::TopToolbarTool &t : wxui::top_toolbar_tools())
+            for (const auto &b : boxes)
+               if (b.first == t.id) b.second->SetValue(t.shown);
+      });
+      return { page, "Top Toolbar" };
+   }
+
    // ---- General > Recentring: coordinates recentring and smooth recentring
 
    std::pair<wxPanel *, wxString> recentring_page() {
@@ -613,13 +775,31 @@ private:
          bandicoot_core_set_default_bond_width(pixels->GetSelection() + 1);
       });
 
+      // ball diameters as multiples of each model's bond width
+      SwitchedSlider balls = switched_slider(page, col, "Ball and Stick",
+         "Ball-and-Stick Representation:", "Ball-Stick Ratio:", 1.0, 10.0, 0.1, 1.0, 1,
+         [](bool on) { bandicoot_core_set_ball_and_stick(on); },
+         [](double v) { bandicoot_core_set_ball_stick_ratio(float(v)); });
+      SwitchedSlider waters = switched_slider(page, col, "Scale Waters",
+         "Scale Waters:", "Water Ball Diameter:", 1.0, 10.0, 0.1, 1.5, 1,
+         [](bool on) { bandicoot_core_set_scale_waters(on); },
+         [](double v) { bandicoot_core_set_water_ball_ratio(float(v)); });
+
       YesNo occupancy = yes_no(page, col, "Scale Bond Width to Occupancy",
                                [](bool on) { bandicoot_core_set_scale_bond_width_to_occupancy(on); });
+      YesNo bonds_zoom = yes_no(page, col, "Scale Bond Widths on Zoom",
+                                [](bool on) { bandicoot_core_set_scale_bond_width_on_zoom(on); });
+      YesNo balls_zoom = yes_no(page, col, "Scale Atom Balls on Zoom",
+                                [](bool on) { bandicoot_core_set_scale_atom_balls_on_zoom(on); });
 
-      refreshers.push_back([pixels, occupancy]() mutable {
+      refreshers.push_back([pixels, balls, waters, occupancy, bonds_zoom, balls_zoom]() mutable {
          bandicoot_display_preferences p = bandicoot_core_display_preferences();
          pixels->SetSelection(std::clamp(p.bond_width, 1, 20) - 1);
+         balls.set(p.ball_and_stick, p.ball_stick_ratio);
+         waters.set(p.scale_waters, p.water_ball_ratio);
          occupancy.set(p.scale_bond_width_to_occupancy);
+         bonds_zoom.set(p.scale_bond_width_on_zoom);
+         balls_zoom.set(p.scale_atom_balls_on_zoom);
       });
       return { page, "Bond Parameters" };
    }
@@ -640,7 +820,37 @@ private:
          bandicoot_core_set_default_bond_scheme(schemes->GetSelection());
       });
 
-      wxStaticBoxSizer *rotation = frame(page, "Colour Map Rotation [Molecule Independent]");
+      // each loaded model's colour, as Edit > Bond Colours sets it; the rows
+      // are rebuilt on refresh because models come and go while this is open
+      wxStaticBoxSizer *molecules = frame(page, "Molecule Colours");
+      wxScrolledWindow *list = new wxScrolledWindow(molecules->GetStaticBox(), wxID_ANY, wxDefaultPosition,
+                                                    wxDefaultSize, wxVSCROLL);
+      list->SetScrollRate(0, 10);
+      wxBoxSizer *rows = new wxBoxSizer(wxVERTICAL);
+      list->SetSizer(rows);
+      molecules->Add(list, 1, wxEXPAND | wxALL, 4);
+      col->Add(molecules, 0, wxEXPAND | wxBOTTOM, 10);
+      auto show_molecules = [list, rows]() {
+         rows->Clear(true);
+         std::vector<bandicoot_bond_colour> models = bandicoot_core_bond_colours();
+         if (models.empty())
+            rows->Add(new wxStaticText(list, wxID_ANY, "No molecules loaded"), 0, wxALL, 4);
+         for (const bandicoot_bond_colour &m : models) {
+            TitledSlider *s = new TitledSlider(list, wxString::FromUTF8(m.label), 0.0, 360.0, 1.0,
+                                               m.rotation, 1);
+            int imol = m.imol;
+            s->on_change = [imol](double v) { bandicoot_core_set_bond_colour_rotation(imol, float(v)); };
+            wxBoxSizer *row = new wxBoxSizer(wxHORIZONTAL);
+            row->Add(s, 1, wxEXPAND);
+            row->Add(new wxStaticText(list, wxID_ANY, "degrees"), 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);
+            rows->Add(row, 0, wxEXPAND | wxALL, 4);
+         }
+         wxSize all = rows->CalcMin();
+         list->SetMinSize(wxSize(all.x, std::min(all.y, 240)));
+         list->FitInside();
+      };
+
+      wxStaticBoxSizer *rotation = frame(page, "Model Colour Rotation");
       wxWindow *rb = rotation->GetStaticBox();
       rotation->Add(new wxStaticText(rb, wxID_ANY, "New molecule rotates colour map"), 0, wxALIGN_CENTER | wxTOP, 4);
       auto turn = std::make_shared<DegreeSlider>(rb, rotation, "by", 360.0,
@@ -663,9 +873,10 @@ private:
                                                        [](float d) { bandicoot_core_set_altloc_colour_difference(d); });
       col->Add(altloc, 0, wxEXPAND);
 
-      refreshers.push_back([schemes, turn, carbons, offset, difference]() {
+      refreshers.push_back([schemes, show_molecules, turn, carbons, offset, difference]() {
          bandicoot_display_preferences p = bandicoot_core_display_preferences();
          schemes->SetSelection(p.bond_scheme);   // -1 shows no choice
+         show_molecules();
          turn->set(p.bond_colour_rotation);
          carbons->SetValue(p.carbons_only);
          offset->set(p.altloc_conf_a_offset);
@@ -967,12 +1178,28 @@ private:
       YesNo console = panel_yes_no(panel(page, col, "Console"), "Display state commands in console?",
                                    [](bool on) { bandicoot_core_set_console_commands(on); });
 
-      refreshers.push_back([size, slider, cross, console]() mutable {
+      // what happens when coordinates being read have nomenclature errors;
+      // the values are those of coot::nomenclature_error_handle_type
+      wxStaticBoxSizer *naming = panel(page, col, "Nomenclature Errors");
+      wxWindow *nb = naming->GetStaticBox();
+      wxRadioButton *prompt = new wxRadioButton(nb, wxID_ANY, "Prompt", wxDefaultPosition, wxDefaultSize,
+                                                wxRB_GROUP);
+      wxRadioButton *correct = new wxRadioButton(nb, wxID_ANY, "Auto-correct");
+      wxRadioButton *ignore = new wxRadioButton(nb, wxID_ANY, "Ignore");
+      for (wxRadioButton *r : { prompt, correct, ignore }) naming->Add(r, 0, wxALL, 4);
+      on_choose(prompt, []() { bandicoot_core_set_nomenclature_errors(2); });
+      on_choose(correct, []() { bandicoot_core_set_nomenclature_errors(0); });
+      on_choose(ignore, []() { bandicoot_core_set_nomenclature_errors(1); });
+
+      refreshers.push_back([size, slider, cross, console, prompt, correct, ignore]() mutable {
          bandicoot_other_preferences o = bandicoot_core_other_preferences();
          size->ChangeValue(wxString::Format("%.2f", o.pointer_size));
          slider->set_value(o.clipping);
          cross.set(o.crosshairs);
          console.set(o.console_commands);
+         correct->SetValue(o.nomenclature_errors == 0);
+         ignore->SetValue(o.nomenclature_errors == 1);
+         prompt->SetValue(o.nomenclature_errors != 0 && o.nomenclature_errors != 1);
       });
       return { page, "User Interface" };
    }
@@ -1295,6 +1522,7 @@ private:
       bandicoot_core_set_sidebar_style(d.sidebar_style);
       if (hooks.set_sidebar_icon_size) hooks.set_sidebar_icon_size(d.sidebar_icon_size);
       bandicoot_core_sidebar_show_icon_set(true);
+      wxui::reset_top_toolbar();
       bandicoot_core_set_recentre_on_read(d.recentre_on_read);
       bandicoot_core_set_smooth_scroll(d.smooth_scroll);
       bandicoot_core_set_smooth_scroll_steps(d.smooth_scroll_steps);
@@ -1306,6 +1534,12 @@ private:
       bandicoot_display_preferences p = bandicoot_core_display_preference_defaults();
       bandicoot_core_set_default_bond_width(p.bond_width);
       bandicoot_core_set_scale_bond_width_to_occupancy(p.scale_bond_width_to_occupancy);
+      bandicoot_core_set_scale_bond_width_on_zoom(p.scale_bond_width_on_zoom);
+      bandicoot_core_set_scale_atom_balls_on_zoom(p.scale_atom_balls_on_zoom);
+      bandicoot_core_set_ball_stick_ratio(p.ball_stick_ratio);
+      bandicoot_core_set_ball_and_stick(p.ball_and_stick);
+      bandicoot_core_set_scale_waters(p.scale_waters);
+      bandicoot_core_set_water_ball_ratio(p.water_ball_ratio);
       if (p.bond_scheme >= 0) bandicoot_core_set_default_bond_scheme(p.bond_scheme);
       bandicoot_core_set_bond_colour_rotation_on_read(p.bond_colour_rotation);
       bandicoot_core_set_carbons_only_preference(p.carbons_only);
@@ -1343,6 +1577,7 @@ private:
       bandicoot_core_set_crosshairs(o.crosshairs);
       bandicoot_core_set_label_on_recentre(o.label_on_recentre);
       bandicoot_core_set_clear_labels_on_double_click(o.clear_labels_on_double_click);
+      bandicoot_core_set_nomenclature_errors(o.nomenclature_errors);
       bandicoot_core_set_symmetry_label_colour_preference(o.symmetry_label_colour);
       refresh();
    }

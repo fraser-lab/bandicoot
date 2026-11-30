@@ -45,6 +45,7 @@
 
 #ifdef __APPLE__
 #include "bandicoot_appkit.h"
+#include "bandicoot-pixel-scale.hh"
 #endif
 
 #include <iostream>
@@ -2391,7 +2392,7 @@ graphics_info_t::draw_moving_atoms_graphics_object(bool against_a_dark_backgroun
 
       float bw = graphics_info_t::bond_thickness_intermediate_atoms;
       float current_bond_width = bw;
-      glLineWidth(bw);
+      bandicoot_line_width(bw);
       for (int i=0; i< graphics_info_t::regularize_object_bonds_box.num_colours; i++) {
 
 	 switch(i) {
@@ -2418,7 +2419,7 @@ graphics_info_t::draw_moving_atoms_graphics_object(bool against_a_dark_backgroun
             new_bond_width = bw * 0.5;
 
          if (new_bond_width != current_bond_width) {
-	    glLineWidth(new_bond_width);
+	    bandicoot_line_width(new_bond_width);
             current_bond_width = new_bond_width;
          }
 
@@ -2466,7 +2467,7 @@ graphics_info_t::draw_moving_atoms_atoms(bool against_a_dark_background) {
       glBegin(GL_POINTS);
 
       float zsc = graphics_info_t::zoom;
-      glPointSize(960.0/zsc);
+      bandicoot_point_size(960.0/zsc);
 
       for (int icol=0; icol<regularize_object_bonds_box.n_consolidated_atom_centres; icol++) {
 
@@ -2504,7 +2505,7 @@ graphics_info_t::draw_moving_atoms_atoms(bool against_a_dark_background) {
       const coot::Cartesian svx(star_size, 0.0, 0.0);
       const coot::Cartesian svy(0.0, star_size, 0.0);
       const coot::Cartesian svz(0.0, 0.0, star_size);
-      glLineWidth(graphics_info_t::bond_thickness_intermediate_atoms);
+      bandicoot_line_width(graphics_info_t::bond_thickness_intermediate_atoms);
       glBegin(GL_LINES);
 
       for (int icol=0; icol<regularize_object_bonds_box.n_consolidated_atom_centres; icol++) {
@@ -2786,7 +2787,7 @@ void
 graphics_info_t::picked_intermediate_atom_graphics_object() {
 
    if (flash_intermediate_atom_pick_flag) {
-      glPointSize(12.0);
+      bandicoot_point_size(12.0);
       glColor3f(0.99, 0.99, 0.2);
       // for some reason, I have to add the point twice and use
       // GL_POINTS, GL_POINT with one vertex does not work.
@@ -2856,7 +2857,7 @@ graphics_info_t::environment_graphics_object_internal_lines(const graphical_bond
 	       glColor3f (0.8-dark_bg_cor, 0.8-0.4*it-dark_bg_cor, 0.4+0.5*it-dark_bg_cor);
 	       // These get turned off and set to 1 when writing stroke characters
 	       glEnable(GL_LINE_STIPPLE);
-	       glLineWidth(2.0);
+	       bandicoot_line_width(2.0);
 
 	       glBegin(GL_LINES);
 	       for (int j=0; j< env_bonds_box.bonds_[i].num_lines; j++) {
@@ -3077,12 +3078,13 @@ graphics_info_t::printString_internal(const std::string &s,
       }
 
 
-#ifdef __APPLE__
-      // glutStrokeCharacter is silently broken in the macOS freeglut build,
-      // so on Apple we render the string into a native NSString-drawn
-      // texture and project it as a textured quad in the same transformed
-      // space. The current matrix already orients the quad to face the
-      // camera and positions it at the label anchor.
+#ifdef BANDICOOT_TEXT_TEXTURES
+      // The string is drawn into a texture (AppKit on macOS, Pango on Linux)
+      // and projected as a textured quad in the same transformed space: GLUT's
+      // stroke font is broken in the macOS freeglut build and its bitmap fonts
+      // cannot follow a scaled Linux desktop. The current matrix already
+      // orients the quad to face the camera and positions it at the label
+      // anchor.
       {
 	 // Map Coot's atom_label_font_size preference (1=small,
 	 // 2=medium, 3=large; 4-9 are GLUT bitmap fallbacks we treat
@@ -3141,9 +3143,8 @@ graphics_info_t::printString_internal(const std::string &s,
    } else {
 
       glRasterPos3f(x,y,z);
-#ifdef __APPLE__
-      // freeglut is not linked on macOS; render the fixed-size bitmap label
-      // natively at the raster position instead of via glutBitmapCharacter.
+#ifdef BANDICOOT_TEXT_TEXTURES
+      // a fixed-size label at the raster position, from a text texture
       bandicoot_gl_bitmap_string(s.c_str(), 22.0);
 #else
       glPushAttrib (GL_LIST_BIT);
@@ -4292,7 +4293,7 @@ graphics_info_t::draw_baton_object() {
       coot::Cartesian rp_1 = arrow_head_pt.rotate_about_vector(screen_z, baton_tip,  30.0*M_PI/180.0);
       coot::Cartesian rp_2 = arrow_head_pt.rotate_about_vector(screen_z, baton_tip, -30.0*M_PI/180.0);
 
-      glLineWidth(5);
+      bandicoot_line_width(5);
       glColor3f (0.8, 0.8, 0.9);
       glBegin(GL_LINES);
       glVertex3f(baton_root.x(), baton_root.y(), baton_root.z());
@@ -5665,7 +5666,7 @@ void graphics_info_t::draw_pull_restraint_neighbour_displacement_max_radius_circ
             clipper::Coord_orth screen_y_co(screen_y.x(), screen_y.y(), screen_y.z());
       
             glColor3f(0.6, 0.6, 0.6);
-            glLineWidth(3.0);
+            bandicoot_line_width(3.0);
             glBegin(GL_LINES); // call this after unproject_xyz().
             for (unsigned int i=0; i<50; i++) {
                float theta_this = 0.02 * static_cast<float>(i)   * M_PI * 2.0;
@@ -5799,7 +5800,7 @@ graphics_info_t::setup_flash_bond(int imol,
 void graphics_info_t::draw_chi_angles_flash_bond() {
 
    if (draw_chi_angle_flash_bond_flag) {
-      glLineWidth(10);
+      bandicoot_line_width(10);
       glColor3f(0.3,1.0,0.3);
       glBegin(GL_LINES);
       glVertex3f(graphics_info_t::flash_bond.first.x(),
@@ -5924,7 +5925,7 @@ graphics_info_t::draw_geometry_objects() {
    if (ndist > 0) {
       glEnable(GL_LINE_STIPPLE);
       glLineStipple (1, 0x00FF);
-      glLineWidth(2.0);
+      bandicoot_line_width(2.0);
       glColor3f(0.5, 0.8, 0.6);
       glBegin(GL_LINES);
 
@@ -5977,7 +5978,7 @@ void
 graphics_info_t::draw_dynamic_distances() {
 
    if (dynamic_distances.size() > 0) {
-      glLineWidth(2.0);
+      bandicoot_line_width(2.0);
       glColor3f(0.5, 0.8, 0.6);
 
       glEnable(GL_LINE_STIPPLE);
@@ -6028,7 +6029,7 @@ graphics_info_t::draw_pointer_distances_objects() {
       clipper::Coord_orth text_pos;
       glEnable(GL_LINE_STIPPLE);
       glLineStipple (1, 0x00FF);
-      glLineWidth(2.0);
+      bandicoot_line_width(2.0);
       glColor3f(0.5, 0.7, 0.8);
       int ndist = pointer_distances_object_vec->size();
       for (int i=0; i<ndist; i++) {
@@ -6135,8 +6136,8 @@ graphics_info_t::draw_generic_text() {
       GLfloat pink[3] =  { font_colour.red, font_colour.green, font_colour.blue };
       glColor3fv(pink);
       glDisable(GL_FOG);
-#ifdef __APPLE__
-      // freeglut is not linked on macOS; render 3D text objects natively.
+#ifdef BANDICOOT_TEXT_TEXTURES
+      // drawn from text textures, as GLUT's fonts are missing on macOS and fixed in size on Linux
       for (unsigned int i=0; i<generic_texts_p->size(); i++) {
 	 const coot::generic_text_object_t &gto = (*generic_texts_p)[i];
 	 glRasterPos3f(gto.x, gto.y, gto.z);
@@ -6928,7 +6929,7 @@ graphics_info_t::render_lsq_plane_atoms() {  // put a blob at atoms in lsq_plane
 
    if (lsq_plane_atom_positions->size() > 0) {
       glColor3f(0.6, 0.6, 0.9);
-      glPointSize(8.0);
+      bandicoot_point_size(8.0);
       glBegin(GL_POINTS);
       for (unsigned int i=0; i<lsq_plane_atom_positions->size(); i++) {
 	 glVertex3f((*lsq_plane_atom_positions)[i].x(),

@@ -4,6 +4,7 @@
 #endif // USE_PYTHON
 
 #include "globjects.h"
+#include "bandicoot-pixel-scale.hh"
 #include "trackball.h"
 #include "graphics-info.h"
 
@@ -461,7 +462,7 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
       // draw reference object, which sits at the model origin.
       //
       if (graphics_info_t::show_origin_marker_flag) { 
-         glLineWidth(1.0);
+         bandicoot_line_width(1.0);
          glColor3f(0.8,0.8,0.8);
 	      myWireCube (0.6);
       }
@@ -485,7 +486,7 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
 		graphics_info_t::rotation_centre_cube_size);
 	 
       if (! graphics_info_t::smooth_scroll_on) { 
-	 glLineWidth(2.0);
+	 bandicoot_line_width(2.0);
 	 glColor3f(0.8,0.6,0.7);
 	 myWireCube (1.0);
       }
@@ -856,7 +857,7 @@ gint draw_zalman_stereo(GtkWidget *widget, GdkEventExpose *event) {
      glStencilFunc(GL_ALWAYS, 1, 1);
      glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 
-     glLineWidth(1.0);
+     bandicoot_line_width(1.0);
      glBegin(GL_LINES);
      int h = viewport[3], w=viewport[2];
      int y;

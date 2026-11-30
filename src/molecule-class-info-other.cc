@@ -49,6 +49,7 @@
 #include <queue>
 
 #include "compat/coot-sysdep.h"
+#include "bandicoot-pixel-scale.hh"
 
 #include "bandicoot-gl-primitives.hh"  // coot::gl_solid_torus (replaces freeglut)
 
@@ -8869,7 +8870,7 @@ molecule_class_info_t::draw_dots() {
    if (draw_it) {
       for (unsigned int iset=0; iset<dots.size(); iset++) {
          if (dots[iset].is_open_p() == 1) {
-            glPointSize(2);
+            bandicoot_point_size(2);
             unsigned int n_atoms = dots[iset].points.size();
             for (unsigned int iat=0; iat<n_atoms; iat++) {
                glColor3f(dots[iset].points[iat].first.col[0],

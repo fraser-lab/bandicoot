@@ -137,6 +137,37 @@ graphics_info_t::save_preference_file(const std::string &filename, short int il)
        commands.push_back(state_command("set-scale-bond-width-to-occupancy",
 					g.preferences_internal[i].ivalue1, il));
        break;
+
+     // BANDICOOT: zoom scaling and ball size
+     case PREFERENCES_SCALE_BOND_WIDTH_ON_ZOOM:
+       commands.push_back(state_command("set-scale-bond-width-on-zoom",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
+     case PREFERENCES_SCALE_ATOM_BALLS_ON_ZOOM:
+       commands.push_back(state_command("set-scale-atom-balls-on-zoom",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
+     case PREFERENCES_BALL_STICK_RATIO:
+       commands.push_back(state_command("set-ball-stick-ratio",
+					g.preferences_internal[i].fvalue1, il));
+       break;
+
+     case PREFERENCES_BALL_AND_STICK:
+       commands.push_back(state_command("set-ball-and-stick-representation",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
+     case PREFERENCES_SCALE_WATERS:
+       commands.push_back(state_command("set-scale-waters",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
+     case PREFERENCES_WATER_BALL_RATIO:
+       commands.push_back(state_command("set-water-ball-ratio",
+					g.preferences_internal[i].fvalue1, il));
+       break;
        
      case PREFERENCES_BOND_COLOURS_MAP_ROTATION:
        commands.push_back(state_command("set-colour-map-rotation-on-read-pdb",
@@ -331,6 +362,17 @@ graphics_info_t::save_preference_file(const std::string &filename, short int il)
      case PREFERENCES_CLEAR_LABELS_DOUBLE_CLICK:
        commands.push_back(state_command("set-clear-labels-on-double-click",
 					g.preferences_internal[i].ivalue1, il));
+       break;
+
+     // BANDICOOT: "Nomenclature Errors", written as the mode the command takes
+     case PREFERENCES_NOMENCLATURE_ERRORS:
+       {
+	  std::string mode = "prompt";
+	  if (g.preferences_internal[i].ivalue1 == coot::AUTO_CORRECT) mode = "auto-correct";
+	  if (g.preferences_internal[i].ivalue1 == coot::IGNORE)       mode = "ignore";
+	  commands.push_back(g.state_command("set-nomenclature-errors-on-read",
+					     "\"" + mode + "\"", il));
+       }
        break;
 
      case PREFERENCES_LOAD_SAVED_STATE:
@@ -551,6 +593,31 @@ graphics_info_t::make_preferences_internal() {
   p.ivalue1 = get_scale_bond_width_to_occupancy();
   ret.push_back(p);
 
+  // BANDICOOT: zoom scaling and ball size
+  p.preference_type = PREFERENCES_SCALE_BOND_WIDTH_ON_ZOOM;
+  p.ivalue1 = get_scale_bond_width_on_zoom();
+  ret.push_back(p);
+
+  p.preference_type = PREFERENCES_SCALE_ATOM_BALLS_ON_ZOOM;
+  p.ivalue1 = get_scale_atom_balls_on_zoom();
+  ret.push_back(p);
+
+  p.preference_type = PREFERENCES_BALL_STICK_RATIO;
+  p.fvalue1 = get_ball_stick_ratio();
+  ret.push_back(p);
+
+  p.preference_type = PREFERENCES_BALL_AND_STICK;
+  p.ivalue1 = get_ball_and_stick_representation();
+  ret.push_back(p);
+
+  p.preference_type = PREFERENCES_SCALE_WATERS;
+  p.ivalue1 = get_scale_waters();
+  ret.push_back(p);
+
+  p.preference_type = PREFERENCES_WATER_BALL_RATIO;
+  p.fvalue1 = get_water_ball_ratio();
+  ret.push_back(p);
+
   // Bond colours
   fvalue = graphics_info_t::rotate_colour_map_on_read_pdb;
   p.preference_type = PREFERENCES_BOND_COLOURS_MAP_ROTATION;
@@ -725,6 +792,11 @@ graphics_info_t::make_preferences_internal() {
 
   p.preference_type = PREFERENCES_CLEAR_LABELS_DOUBLE_CLICK;
   p.ivalue1 = graphics_info_t::clear_labels_on_double_click_flag;
+  ret.push_back(p);
+
+  // BANDICOOT: "Nomenclature Errors"
+  p.preference_type = PREFERENCES_NOMENCLATURE_ERRORS;
+  p.ivalue1 = graphics_info_t::nomenclature_errors_mode;
   ret.push_back(p);
 
   p.preference_type = PREFERENCES_LOAD_SAVED_STATE;

@@ -29,6 +29,7 @@
 
 
 #include "compat/coot-sysdep.h"
+#include "bandicoot-pixel-scale.hh"
 
 // Having to set up the include files like this so that
 // molecule-class-info.h can be parsed, is silly.
@@ -621,7 +622,7 @@ molecule_class_info_t::draw_density_map_internal(short int display_lists_for_map
                if (draw_vector_sets.size() > 0) {
 
                   glColor3dv (map_colour[0]);
-                  glLineWidth(graphics_info_t::map_line_width);
+                  bandicoot_line_width(graphics_info_t::map_line_width);
 
                   glBegin(GL_LINES);
                   unsigned int n_sets = draw_vector_sets.size();
@@ -660,7 +661,7 @@ molecule_class_info_t::draw_density_map_internal(short int display_lists_for_map
                      // we only need to do this if it wasn't done above.
                      // if (n_draw_vectors == 0)
 
-                     glLineWidth(graphics_info_t::map_line_width);
+                     bandicoot_line_width(graphics_info_t::map_line_width);
 
                      glBegin(GL_LINES);
                      unsigned int n_sets = draw_diff_map_vector_sets.size();
@@ -1759,7 +1760,7 @@ molecule_class_info_t::draw_skeleton(bool is_dark_background) {
       coot::CartesianPair pair;
 
       set_bond_colour(GREY_BOND);
-      glLineWidth(2.0);
+      bandicoot_line_width(2.0);
 
       if (greer_skeleton_draw_on == 1) {
 

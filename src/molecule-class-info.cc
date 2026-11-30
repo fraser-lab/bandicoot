@@ -27,6 +27,7 @@
 #endif
 
 #include "compat/coot-sysdep.h"
+#include "bandicoot-pixel-scale.hh"
 
 #include <stdlib.h>
 
@@ -720,7 +721,7 @@ molecule_class_info_t::draw_anisotropic_atoms() {
                   // if (draw_hydrogens_flag || ! mmdb_utils::is_hydrogen(ele))
                   if (draw_hydrogens_flag || ele != " H") {
 
-                     glLineWidth(1.0);
+                     bandicoot_line_width(1.0);
                      glPushMatrix();
 
                      x1 = atom_sel.atom_selection[i]->x;
@@ -1232,9 +1233,9 @@ molecule_class_info_t::draw_extra_restraints_representation() {
    if (draw_it) {
       if (draw_it_for_extra_restraints) {
          if (extra_restraints_representation.bonds.size() > 0) {
-            glLineWidth(1.0);
+            bandicoot_line_width(1.0);
             if (extra_restraints_representation_for_bonds_go_to_CA) {
-               glLineWidth(3.0);
+               bandicoot_line_width(3.0);
             } else {
             }
             glColor3f(0.6, 0.6, 0.8);
@@ -1284,7 +1285,7 @@ molecule_class_info_t::draw_parallel_plane_restraints_representation() {
    if (draw_it) {
       if (draw_it_for_extra_restraints) {
          if (extra_restraints_representation.parallel_planes.size() > 0) {
-            glLineWidth(2.0);
+            bandicoot_line_width(2.0);
             glColor3f(0.55, 0.55, 0.3);
             glBegin(GL_LINES);
             for (unsigned int i=0; i<extra_restraints_representation.parallel_planes.size(); i++) {
@@ -1330,7 +1331,7 @@ molecule_class_info_t::draw_parallel_plane_restraints_representation() {
 
          // points
          float zsc = graphics_info_t::zoom;
-         glPointSize(120.0/zsc);
+         bandicoot_point_size(120.0/zsc);
          glBegin(GL_POINTS);
          for (unsigned int i=0; i<extra_restraints_representation.parallel_planes.size(); i++) {
             const coot::extra_restraints_representation_t::extra_parallel_planes_restraints_representation_t &r =
@@ -1360,7 +1361,7 @@ molecule_class_info_t::draw_coord_unit_cell(const coot::colour_holder &cell_colo
 
             if (have_unit_cell == 1) {
 
-               glLineWidth(2.0);
+               bandicoot_line_width(2.0);
                glColor3f(cell_colour.red, cell_colour.green, cell_colour.blue);
 
                float corners[8][3] = {
@@ -1406,7 +1407,7 @@ molecule_class_info_t::draw_map_unit_cell(const coot::colour_holder &cell_colour
             // rsc = real_space_corners
             float rsc[8][3];
 
-            glLineWidth(2.0);
+            bandicoot_line_width(2.0);
             glColor3f(cell_colour.red, cell_colour.green, cell_colour.blue);
 
             float corners[8][3] = {
@@ -2186,7 +2187,7 @@ molecule_class_info_t::zero_occupancy_spots() const {
       float zsc = graphics_info_t::zoom;
       //glPointSize(145.0/zsc);
       // scale the pointer with the bond width
-      glPointSize(30.0/std::min(zsc,(float)20)*std::max(bond_width, (float)4));
+      bandicoot_point_size(30.0/std::min(zsc,(float)20)*std::max(bond_width, (float)4));
       glBegin(GL_POINTS);
       for (int i=0; i<bonds_box.n_zero_occ_spots; i++) {
 
@@ -2208,7 +2209,7 @@ molecule_class_info_t::deuterium_spots() const {
 
       glColor3f(1.0, 0.2, 0.4);
       float zsc = graphics_info_t::zoom;
-      glPointSize(165.0/zsc);
+      bandicoot_point_size(165.0/zsc);
       glBegin(GL_POINTS);
       for (int i=0; i<bonds_box.n_deuterium_spots; i++) {
          glVertex3f(bonds_box.deuterium_spots_ptr[i].x(),
@@ -2277,7 +2278,7 @@ molecule_class_info_t::draw_bad_CA_CA_dist_spots() const {
 
       glColor3f(0.9, 0.6, 0.3);
       const float &z = graphics_info_t::zoom;
-      glPointSize(200.0 / z);
+      bandicoot_point_size(200.0 / z);
       glBegin(GL_POINTS);
       for (int i=0; i<bonds_box.n_bad_CA_CA_dist_spots; i++) {
         glVertex3f(bonds_box.bad_CA_CA_dist_spots_ptr[i].x(),
@@ -2294,7 +2295,7 @@ molecule_class_info_t::draw_fixed_atom_positions() const {
    if (fixed_atom_positions.size() > 0) {
 
       glColor3f(0.6, 0.95, 0.6);
-      glPointSize(10.5);
+      bandicoot_point_size(10.5);
       glBegin(GL_POINTS);
       for (unsigned int i=0; i<fixed_atom_positions.size(); i++) {
          glVertex3f(fixed_atom_positions[i].x(),
@@ -2314,7 +2315,7 @@ molecule_class_info_t::display_ghost_bonds(int ighost) {
 
    if (ighost<int(ncs_ghosts.size())) {
       if (ncs_ghosts[ighost].display_it_flag) {
-         glLineWidth(ghost_bond_width);
+         bandicoot_line_width(ghost_bond_width);
          int c;
          for (int i=0; i<ncs_ghosts[ighost].bonds_box.num_colours; i++) {
             mmdb::Atom *at = atom_sel.atom_selection[i];
@@ -2352,6 +2353,10 @@ molecule_class_info_t::display_bonds(bool against_a_dark_background) {
 }
 
 
+// BANDICOOT: the zoom at which zoom-scaled sticks and balls are drawn the same
+// size as fixed-size ones.
+static const float bandicoot_zoom_scaling_reference = 50.0;
+
 // no symmetry here - for that see display_bonds(bool)
 //
 void
@@ -2365,7 +2370,7 @@ molecule_class_info_t::display_bonds(const graphical_bonds_container &bonds_box,
    float zsc = graphics_info_t::zoom;
 
    bool with_gl_lines = false;
-   glLineWidth(p_bond_width);
+   bandicoot_line_width(p_bond_width);
 
    if (use_variable_bond_width) { // Erec Stebbins
       with_gl_lines = true;
@@ -2396,14 +2401,14 @@ molecule_class_info_t::display_bonds(const graphical_bonds_container &bonds_box,
 
       if (bonds_box.bonds_[icol].thin_lines_flag) {
          if (use_variable_bond_width)
-            glLineWidth(30.0f * p_bond_width * 0.5 / zsc);
+            bandicoot_line_width(30.0f * p_bond_width * 0.5 / zsc);
          else
-            glLineWidth(p_bond_width * 0.5);
+            bandicoot_line_width(p_bond_width * 0.5);
       } else {
          if (use_variable_bond_width)
-            glLineWidth(30.0f * p_bond_width / zsc);
+            bandicoot_line_width(30.0f * p_bond_width / zsc);
          else
-            glLineWidth(p_bond_width);
+            bandicoot_line_width(p_bond_width);
       }
 
       if (bonds_box_type == coot::COLOUR_BY_RAINBOW_BONDS) {
@@ -2452,7 +2457,10 @@ molecule_class_info_t::display_bonds(const graphical_bonds_container &bonds_box,
 
       if (! with_gl_lines) {
 
-         float zsc_inner = graphics_info_t::zoom;
+         // the strip's model-space width follows the zoom so that it stays the
+         // same on screen, unless the sticks are to scale with the zoom
+         float zsc_inner = graphics_info_t::scale_bond_width_on_zoom
+            ? bandicoot_zoom_scaling_reference : graphics_info_t::zoom;
 
          if (bonds_box.bonds_[icol].thin_lines_flag)
             zsc_inner *= 0.5;
@@ -2533,7 +2541,7 @@ molecule_class_info_t::display_bonds(const graphical_bonds_container &bonds_box,
       }
    }
 
-   display_bonds_stick_mode_atoms(bonds_box, front, back, against_a_dark_background);
+   display_bonds_stick_mode_atoms(bonds_box, front, back, p_bond_width, against_a_dark_background);
 
 }
 
@@ -2542,6 +2550,7 @@ void
 molecule_class_info_t::display_bonds_stick_mode_atoms(const graphical_bonds_container &bonds_box,
                                                       const coot::Cartesian &front,
                                                       const coot::Cartesian &back,
+                                                      float p_bond_width,
                                                       bool against_a_dark_background) {
 
    // We can't jump out early now, because if we are in stick mode, we still want to see waters
@@ -2559,14 +2568,38 @@ molecule_class_info_t::display_bonds_stick_mode_atoms(const graphical_bonds_cont
          float zsc = graphics_info_t::zoom;
          coot::Cartesian z_delta = (front - back) * 0.003;
 
-         // Point sizes are in framebuffer pixels. On a high-density display the
-         // viewport is scaled up, so the points must be too: otherwise the atoms
-         // shrink against their highlight offsets, which are in model space.
-#ifdef BANDICOOT_UI_WX
-         float px = bandicoot_wx_surface_backing_scale();
-#else
-         float px = 1.0;
-#endif
+         // A ball's diameter is the bond width times the ball-stick ratio, worked
+         // out in the model as the sticks are and converted to framebuffer pixels
+         // at the current view, so the two stay in proportion on any display.
+         // Balls that keep a fixed screen size are sized at the current zoom.
+         double pixels_per_unit = 0.0;
+         {
+            GLdouble mv[16], pj[16];
+            GLint vp[4];
+            glGetDoublev(GL_MODELVIEW_MATRIX, mv);
+            glGetDoublev(GL_PROJECTION_MATRIX, pj);
+            glGetIntegerv(GL_VIEWPORT, vp);
+            coot::Cartesian c = unproject_xyz(0, 0, 0.5);
+            coot::Cartesian r = unproject_xyz(1, 0, 0.5);
+            coot::Cartesian one_unit_right = r - c;
+            one_unit_right.unit_vector_yourself();
+            one_unit_right += c;
+            GLdouble x0, y0, z0, x1, y1, z1;
+            gluProject(c.x(), c.y(), c.z(), mv, pj, vp, &x0, &y0, &z0);
+            gluProject(one_unit_right.x(), one_unit_right.y(), one_unit_right.z(),
+                       mv, pj, vp, &x1, &y1, &z1);
+            pixels_per_unit = sqrt((x1-x0)*(x1-x0) + (y1-y0)*(y1-y0));
+         }
+         float ball_zoom = graphics_info_t::scale_atom_balls_on_zoom
+            ? bandicoot_zoom_scaling_reference : zsc;
+         // the same model-space width the sticks are drawn with
+         float stick_width = 2.0 * ball_zoom * 0.0004 * p_bond_width;
+         // without ball-and-stick the balls only round off the stick joints
+         float ratio = graphics_info_t::ball_and_stick ? graphics_info_t::ball_stick_ratio : 1.0f;
+         float atom_ball_point_size = ratio * stick_width * pixels_per_unit;
+         float big_ball_point_size = graphics_info_t::scale_waters
+            ? graphics_info_t::water_ball_ratio * stick_width * pixels_per_unit
+            : 1.5f * atom_ball_point_size;
          // While multisampling is on, GL_POINT_SMOOTH is ignored and some
          // drivers (Mesa among them) draw the points square; restored below.
          GLboolean multisample_was_on = glIsEnabled(GL_MULTISAMPLE_ARB);
@@ -2578,9 +2611,9 @@ molecule_class_info_t::display_bonds_stick_mode_atoms(const graphical_bonds_cont
 
             // std::cout << "display_bonds_stick_mode_atoms() ii is " << ii << std::endl;
 
-            float base_point_size =  280.0/zsc * px;
+            float base_point_size = atom_ball_point_size;
             if (ii==1)
-               base_point_size = 1.5 * base_point_size;
+               base_point_size = big_ball_point_size;
             float current_point_size = base_point_size;
             glPointSize(current_point_size);
 
@@ -2614,7 +2647,11 @@ molecule_class_info_t::display_bonds_stick_mode_atoms(const graphical_bonds_cont
                if (bonds_box_type == coot::COLOUR_BY_CHAIN_GOODSELL) {
                   set_bond_colour_for_goodsell_mode(icol, against_a_dark_background);
                } else {
-                  set_bond_colour_by_mol_no(icol, against_a_dark_background);
+                  // BANDICOOT: the balls follow the same colour rule as the bonds
+                  if (bonds_box_type == coot::COLOUR_BY_ALTLOC_BONDS)
+                     set_bond_colour_for_altloc_mode(icol, against_a_dark_background);
+                  else
+                     set_bond_colour_by_mol_no(icol, against_a_dark_background);
                }
 
                // std::cout << "drawing bonds_box.consolidated_atom_centres[icol].num_points "
@@ -2681,8 +2718,8 @@ molecule_class_info_t::display_bonds_stick_mode_atoms(const graphical_bonds_cont
                // << zsc << std::endl;  -> 1 and 63.375
                //
 
-               float hlit_point_size =  40.0/zsc * px;
-               float ball_point_size = 280.0/zsc * px;
+               float ball_point_size = atom_ball_point_size;
+               float hlit_point_size = (40.0/280.0) * ball_point_size;
 
                // the driver draws no point larger than its maximum
                GLdouble point_size_data[2];
@@ -2697,17 +2734,6 @@ molecule_class_info_t::display_bonds_stick_mode_atoms(const graphical_bonds_cont
                // pixels, so the offset is converted to model space at the current
                // view; a fixed model-space offset would drift to the ball's edge in
                // a larger or denser window.
-               GLdouble mv[16], pj[16];
-               GLint vp[4];
-               glGetDoublev(GL_MODELVIEW_MATRIX, mv);
-               glGetDoublev(GL_PROJECTION_MATRIX, pj);
-               glGetIntegerv(GL_VIEWPORT, vp);
-               coot::Cartesian one_unit_right = centre + screen_x;
-               GLdouble x0, y0, z0, x1, y1, z1;
-               gluProject(centre.x(), centre.y(), centre.z(), mv, pj, vp, &x0, &y0, &z0);
-               gluProject(one_unit_right.x(), one_unit_right.y(), one_unit_right.z(),
-                          mv, pj, vp, &x1, &y1, &z1);
-               double pixels_per_unit = sqrt((x1-x0)*(x1-x0) + (y1-y0)*(y1-y0));
                double ball_radius = (pixels_per_unit > 0) ? 0.5 * ball_point_size / pixels_per_unit : 0.0;
 
                coot::Cartesian offset = screen_x * (0.2 * ball_radius);
@@ -2820,7 +2846,7 @@ molecule_class_info_t::display_symmetry_bonds() {
    // We may come here after having done additional_representations -
    // which would change the line width.
    //
-   glLineWidth(bond_width);
+   bandicoot_line_width(bond_width);
 
    auto rtop_to_opengl_matrix = [] (const clipper::RTop_orth &rtop, float *mat_for_glm) {
 
@@ -3074,7 +3100,7 @@ molecule_class_info_t::draw_dipoles() const {
 
    if (dipoles.size() > 0) {
       glPushMatrix();
-      glLineWidth(2.0);
+      bandicoot_line_width(2.0);
       std::vector<clipper::Coord_orth> arrow_points;
       arrow_points.push_back(clipper::Coord_orth(0,0,0));
       arrow_points.push_back(clipper::Coord_orth(0.13,0,0));

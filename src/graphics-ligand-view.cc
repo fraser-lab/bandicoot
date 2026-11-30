@@ -27,7 +27,8 @@
 #include <mmdb2/mmdb_manager.h>
 #include "graphics-ligand-view.hh"
 
-#include "bandicoot_appkit.h"  // bandicoot_gl_bitmap_string (macOS text, replaces freeglut)
+#include "bandicoot_appkit.h"  // bandicoot_gl_bitmap_string (text textures, in place of GLUT's)
+#include "bandicoot-pixel-scale.hh"
 
 #include "compat/coot-sysdep.h"
 
@@ -349,7 +350,7 @@ graphics_ligand_atom::make_text_item(const lig_build::atom_id_info_t &atom_id_in
 
 	 if (false) {  // Yes the 0,0 position is bottom left of the letter
 	    double screen_z = 0.0;
-	    glLineWidth(1.0);
+	    bandicoot_line_width(1.0);
 	    glBegin(GL_LINES);
 	    glVertex3d(x_pos-1, y_pos,   screen_z);
 	    glVertex3d(x_pos+1, y_pos,   screen_z);
@@ -364,9 +365,8 @@ graphics_ligand_atom::make_text_item(const lig_build::atom_id_info_t &atom_id_in
 
 void
 graphics_ligand_atom::bitmap_text(const std::string &s) const {
-#ifdef __APPLE__
-   // freeglut is not linked on macOS; render at the current raster position
-   // via a native text texture instead of glutBitmapCharacter.
+#ifdef BANDICOOT_TEXT_TEXTURES
+   // a text texture at the current raster position, in place of GLUT's fonts
    bandicoot_gl_bitmap_string(s.c_str(), 20.0);
 #else
    glPushAttrib (GL_LIST_BIT);

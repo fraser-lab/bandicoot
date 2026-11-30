@@ -66,8 +66,20 @@ const std::vector<ToolbarEntry> optional_entries = {
 const std::vector<std::string> default_layout =
    { "sphere_refine", "refine_tandem", "local_probe_dots", "hydrogen_toggle" };
 
-const int default_style = 2;     // icons and text
-const wxSize icon_size(24, 24);  // points, as the GTK build sizes them
+const int default_style = 1;     // icons only
+const int default_icon_points = 24;
+const int icon_point_choices[] = { 20, 24, 28, 32 };
+const wxSize customizer_icon_size(24, 24);
+
+// points, one of icon_point_choices
+int icon_points = default_icon_points;
+wxSize icon_size() { return wxSize(icon_points, icon_points); }
+
+bool valid_icon_points(int points) {
+   for (int p : icon_point_choices)
+      if (p == points) return true;
+   return false;
+}
 
 const ToolbarEntry *find_optional(const std::string &id) {
    for (const ToolbarEntry &e : optional_entries)
@@ -84,7 +96,7 @@ long style_flags(int style) {
 
 // A toggle with an "on" icon shows its state by its icon.
 wxBitmapBundle state_icon(const ToolbarEntry &e, bool on) {
-   return icon(on && e.icon_on ? e.icon_on : e.icon, icon_size);
+   return icon(on && e.icon_on ? e.icon_on : e.icon, icon_size());
 }
 
 // and one with an "on" tooltip says what a click would do
@@ -105,10 +117,14 @@ public:
          // ids this build does not know (an older or newer saved toolbar) are dropped
          for (const std::string &id : saved)
             if (find_optional(id)) layout.push_back(id);
+         // text only is no longer offered; the nearest style keeps the text
+         if (style != 1 && style != 2) style = 2;
       } else {
          style = default_style;
          layout = default_layout;
       }
+      int points = bandicoot_core_top_toolbar_icon_size();
+      icon_points = valid_icon_points(points) ? points : default_icon_points;
       for (const ToolbarEntry &e : optional_entries)
          if (e.toggle) toggled[e.id] = e.initially_on;
       build();
@@ -122,6 +138,14 @@ public:
    void customize();
    void show_menu();
    void set_toggle(const std::string &action, bool on);
+   int get_style() const { return style; }
+   void set_style(int s);
+   void set_icon_points(int points);
+   bool shown(const std::string &id) const {
+      return std::find(layout.begin(), layout.end(), id) != layout.end();
+   }
+   void set_shown(const std::string &id, bool on);
+   void reset();
 
 private:
    wxFrame *frame;
@@ -133,7 +157,6 @@ private:
 
    void build();
    void add(wxToolBar *tb, const ToolbarEntry &e);
-   void set_style(int s);
    void set_layout(const std::vector<std::string> &l);
    void save() const { bandicoot_core_save_top_toolbar(style, layout); }
 };
@@ -147,7 +170,7 @@ void TopToolbar::build() {
    }
    ids.clear();
    wxToolBar *tb = frame->CreateToolBar(style_flags(style));
-   tb->SetToolBitmapSize(icon_size);
+   tb->SetToolBitmapSize(scaled_icon_size(icon_size()));
    for (const ToolbarEntry &e : fixed_entries) add(tb, e);
    for (const std::string &id : layout)
       if (const ToolbarEntry *e = find_optional(id)) add(tb, *e);
@@ -195,10 +218,35 @@ void TopToolbar::set_layout(const std::vector<std::string> &l) {
    build();
 }
 
+void TopToolbar::set_icon_points(int points) {
+   if (! valid_icon_points(points) || points == icon_points) return;
+   icon_points = points;
+   bandicoot_core_save_top_toolbar_icon_size(points);
+   build();
+}
+
+// A tool switched on joins the end of the arrangement.
+void TopToolbar::set_shown(const std::string &id, bool on) {
+   if (! find_optional(id) || on == shown(id)) return;
+   std::vector<std::string> l = layout;
+   if (on)
+      l.push_back(id);
+   else
+      l.erase(std::remove(l.begin(), l.end(), id), l.end());
+   set_layout(l);
+}
+
+void TopToolbar::reset() {
+   style = default_style;
+   icon_points = default_icon_points;
+   bandicoot_core_save_top_toolbar_icon_size(icon_points);
+   set_layout(default_layout);
+}
+
 void TopToolbar::show_menu() {
    wxMenu menu;
    const std::pair<int, const char *> styles[] = {
-      { 2, "Icon and Text" }, { 1, "Icon Only" }, { 3, "Text Only" }
+      { 2, "Icon and Text" }, { 1, "Icon Only" }
    };
    for (const auto &s : styles) {
       wxMenuItem *mi = menu.AppendCheckItem(wxID_ANY, s.second);
@@ -221,7 +269,7 @@ ToolbarCustomizer::Item customizer_item(const ToolbarEntry &e) {
    ToolbarCustomizer::Item i;
    i.id = e.id;
    i.label = wxString::FromUTF8(e.label);
-   i.icon = icon(e.icon, icon_size);
+   i.icon = icon(e.icon, customizer_icon_size);
    return i;
 }
 
@@ -267,6 +315,37 @@ void customize_top_toolbar() {
 
 void set_top_toolbar_toggle(const std::string &action, bool on) {
    if (toolbar) toolbar->set_toggle(action, on);
+}
+
+int top_toolbar_style() {
+   return toolbar ? toolbar->get_style() : default_style;
+}
+
+void set_top_toolbar_style(int style) {
+   if (toolbar && (style == 1 || style == 2)) toolbar->set_style(style);
+}
+
+int top_toolbar_icon_size() {
+   return icon_points;
+}
+
+void set_top_toolbar_icon_size(int points) {
+   if (toolbar) toolbar->set_icon_points(points);
+}
+
+std::vector<TopToolbarTool> top_toolbar_tools() {
+   std::vector<TopToolbarTool> v;
+   for (const ToolbarEntry &e : optional_entries)
+      v.push_back({ e.id, e.label, e.icon, toolbar && toolbar->shown(e.id) });
+   return v;
+}
+
+void set_top_toolbar_tool_shown(const std::string &id, bool shown) {
+   if (toolbar) toolbar->set_shown(id, shown);
+}
+
+void reset_top_toolbar() {
+   if (toolbar) toolbar->reset();
 }
 
 } // namespace wxui

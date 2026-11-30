@@ -192,7 +192,7 @@ extern "C" int bandicoot_load_sidebar_icon_size(void) {
    return 12;   // default
 }
 // Persisted wx top toolbar, in ~/.coot-preferences/bandicoot-top-toolbar: the
-// display style (1 icons, 2 icons and text, 3 text) on the first line, then one
+// display style (1 icons, 2 icons and text; 3, text, is no longer offered) on the first line, then one
 // item id per line, in order, for the part of the toolbar the user arranges.
 // False when there is no saved toolbar, so the caller uses its defaults.
 bool bandicoot_load_top_toolbar(int &style, std::vector<std::string> &ids) {
@@ -213,6 +213,25 @@ void bandicoot_save_top_toolbar(int style, const std::vector<std::string> &ids) 
    if (! f) return;
    f << style << std::endl;
    for (const std::string &id : ids) f << id << std::endl;
+}
+// Persisted wx top toolbar icon size in points, in
+// ~/.coot-preferences/bandicoot-top-toolbar-icon-size: one of 20, 24, 28, 32;
+// 0 when absent or not one of those, so the caller uses its default.
+int bandicoot_load_top_toolbar_icon_size() {
+   std::string dir = bandicoot_pick_radius_dir();
+   if (!dir.empty()) {
+      std::ifstream f((dir + "/bandicoot-top-toolbar-icon-size").c_str());
+      int v = 0;
+      if (f && (f >> v) && (v == 20 || v == 24 || v == 28 || v == 32)) return v;
+   }
+   return 0;
+}
+void bandicoot_save_top_toolbar_icon_size(int points) {
+   std::string dir = bandicoot_pick_radius_dir();
+   if (dir.empty()) return;
+   make_directory_maybe(dir.c_str());
+   std::ofstream f((dir + "/bandicoot-top-toolbar-icon-size").c_str());
+   if (f) f << points << std::endl;
 }
 // Persisted "Dock Sequence View Dialog?" preference, in
 // ~/.coot-preferences/bandicoot-sequence-view-docked ("1" docked / "0" floating).

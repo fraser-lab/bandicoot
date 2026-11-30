@@ -4,6 +4,7 @@
 #endif
 
 #include "compat/coot-sysdep.h"
+#include "bandicoot-pixel-scale.hh"
 
 #ifdef __APPLE__
 #   include <OpenGL/glu.h>
@@ -139,7 +140,7 @@ graphics_info_t::draw_generic_objects_simple() {
 
 	 // Lines
 	 for (unsigned int ils=0; ils< (*generic_objects_p)[i].lines_set.size(); ils++) {
-	    glLineWidth((*generic_objects_p)[i].lines_set[ils].width);
+	    bandicoot_line_width((*generic_objects_p)[i].lines_set[ils].width);
 	    glColor3f((*generic_objects_p)[i].lines_set[ils].colour.red,
 		      (*generic_objects_p)[i].lines_set[ils].colour.green,
 		      (*generic_objects_p)[i].lines_set[ils].colour.blue);
@@ -158,7 +159,7 @@ graphics_info_t::draw_generic_objects_simple() {
 
 	 // Points
 	 for (unsigned int ips=0; ips<(*generic_objects_p)[i].points_set.size(); ips++) {
-	    glPointSize((*generic_objects_p)[i].points_set[ips].size);
+	    bandicoot_point_size((*generic_objects_p)[i].points_set[ips].size);
 	    glColor3f((*generic_objects_p)[i].points_set[ips].colour.red,
 		      (*generic_objects_p)[i].points_set[ips].colour.green,
 		      (*generic_objects_p)[i].points_set[ips].colour.blue);
@@ -237,7 +238,7 @@ graphics_info_t::draw_generic_objects_solid() {
 	    // Lines
 	    for (unsigned int ils=0; ils< (*generic_objects_p)[i].lines_set.size(); ils++) {
 	    
-	       glLineWidth((*generic_objects_p)[i].lines_set[ils].width);
+	       bandicoot_line_width((*generic_objects_p)[i].lines_set[ils].width);
 	       // 	    glColor3f((*generic_objects_p)[i].lines_set[ils].colour.red,
 	       // 		      (*generic_objects_p)[i].lines_set[ils].colour.green,
 	       // 		      (*generic_objects_p)[i].lines_set[ils].colour.blue);

@@ -5570,6 +5570,97 @@ int get_scale_bond_width_to_occupancy() {
    return graphics_info_t::scale_bond_width_to_occupancy;
 }
 
+/* BANDICOOT: "Scale Bond Widths on Zoom", "Scale Atom Balls on Zoom" and
+   "Ball-Stick Ratio". Sizes are worked out at draw time, so a redraw is all a
+   change needs. */
+void set_scale_bond_width_on_zoom(int state) {
+
+   graphics_info_t::scale_bond_width_on_zoom = state;
+   graphics_draw();
+   std::vector<std::string> command_strings;
+   command_strings.push_back("set-scale-bond-width-on-zoom");
+   command_strings.push_back(graphics_info_t::int_to_string(state));
+   add_to_history(command_strings);
+}
+
+int get_scale_bond_width_on_zoom() {
+   return graphics_info_t::scale_bond_width_on_zoom;
+}
+
+void set_scale_atom_balls_on_zoom(int state) {
+
+   graphics_info_t::scale_atom_balls_on_zoom = state;
+   graphics_draw();
+   std::vector<std::string> command_strings;
+   command_strings.push_back("set-scale-atom-balls-on-zoom");
+   command_strings.push_back(graphics_info_t::int_to_string(state));
+   add_to_history(command_strings);
+}
+
+int get_scale_atom_balls_on_zoom() {
+   return graphics_info_t::scale_atom_balls_on_zoom;
+}
+
+void set_ball_stick_ratio(float ratio) {
+
+   if (ratio < 1.0) ratio = 1.0;
+   if (ratio > 10.0) ratio = 10.0;
+   graphics_info_t::ball_stick_ratio = ratio;
+   graphics_draw();
+   std::vector<std::string> command_strings;
+   command_strings.push_back("set-ball-stick-ratio");
+   command_strings.push_back(graphics_info_t::float_to_string(ratio));
+   add_to_history(command_strings);
+}
+
+float get_ball_stick_ratio() {
+   return graphics_info_t::ball_stick_ratio;
+}
+
+void set_ball_and_stick_representation(int state) {
+
+   graphics_info_t::ball_and_stick = state;
+   graphics_draw();
+   std::vector<std::string> command_strings;
+   command_strings.push_back("set-ball-and-stick-representation");
+   command_strings.push_back(graphics_info_t::int_to_string(state));
+   add_to_history(command_strings);
+}
+
+int get_ball_and_stick_representation() {
+   return graphics_info_t::ball_and_stick;
+}
+
+void set_scale_waters(int state) {
+
+   graphics_info_t::scale_waters = state;
+   graphics_draw();
+   std::vector<std::string> command_strings;
+   command_strings.push_back("set-scale-waters");
+   command_strings.push_back(graphics_info_t::int_to_string(state));
+   add_to_history(command_strings);
+}
+
+int get_scale_waters() {
+   return graphics_info_t::scale_waters;
+}
+
+void set_water_ball_ratio(float ratio) {
+
+   if (ratio < 1.0) ratio = 1.0;
+   if (ratio > 10.0) ratio = 10.0;
+   graphics_info_t::water_ball_ratio = ratio;
+   graphics_draw();
+   std::vector<std::string> command_strings;
+   command_strings.push_back("set-water-ball-ratio");
+   command_strings.push_back(graphics_info_t::float_to_string(ratio));
+   add_to_history(command_strings);
+}
+
+float get_water_ball_ratio() {
+   return graphics_info_t::water_ball_ratio;
+}
+
 /*! \brief draw molecule number imol coloured by user-defined atom colours */
 void graphics_to_user_defined_atom_colours_representation(int imol) {
 

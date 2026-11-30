@@ -1242,6 +1242,19 @@ public:
    // BANDICOOT: in "Colour by Alt. Conf.", draw bonds involving partially occupied
    // atoms thinner, on a coarse scale, and show the occupancy in their atom labels.
    static bool scale_bond_width_to_occupancy;
+   // BANDICOOT: whether stick widths and atom balls keep a fixed size in the
+   // model (and so grow and shrink with zoom) rather than on screen, and the
+   // ball diameter as a multiple of the bond width.
+   static bool scale_bond_width_on_zoom;
+   static bool scale_atom_balls_on_zoom;
+   static float ball_stick_ratio;
+   // BANDICOOT: without ball-and-stick the balls are drawn at the bond width,
+   // joining the sticks smoothly. Waters and ions are drawn larger than other
+   // atoms; with scale_waters their diameter is water_ball_ratio times the
+   // bond width.
+   static bool ball_and_stick;
+   static bool scale_waters;
+   static float water_ball_ratio;
 
    static float rotate_colour_map_for_map; // e.g. 31.0 (degrees)
 

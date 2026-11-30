@@ -26,6 +26,7 @@
 #endif
 
 #include "compat/coot-sysdep.h"
+#include "bandicoot-pixel-scale.hh"
 
 #ifndef HAVE_STRING
 #define HAVE_STRING
@@ -1682,7 +1683,7 @@ graphics_info_t::draw_moving_atoms_restraints_graphics_object() {
       if (moving_atoms_asc) {
          if (last_restraints) {
             if (moving_atoms_extra_restraints_representation.bonds.size() > 0) {
-               glLineWidth(1.0); // 2 is smoother and fatter
+               bandicoot_line_width(1.0); // 2 is smoother and fatter
 
                // maybe these can be overriddn by the molecules:
                // extra_restraints_representation.prosmart_restraint_display_limit_low

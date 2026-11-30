@@ -4930,6 +4930,35 @@ float get_altloc_colour_difference();
 void set_scale_bond_width_to_occupancy(int state);
 /*! \brief is "Scale Bond Width to Occupancy" on? */
 int get_scale_bond_width_to_occupancy();
+/*! \brief 1: bond sticks keep a fixed width in the model, so they grow and
+    shrink with zoom; 0 (the default): they keep a fixed width on screen */
+void set_scale_bond_width_on_zoom(int state);
+/*! \brief is "Scale Bond Widths on Zoom" on? */
+int get_scale_bond_width_on_zoom();
+/*! \brief 1 (the default): atom balls keep a fixed size in the model, so they
+    grow and shrink with zoom; 0: they keep a fixed size on screen */
+void set_scale_atom_balls_on_zoom(int state);
+/*! \brief is "Scale Atom Balls on Zoom" on? */
+int get_scale_atom_balls_on_zoom();
+/*! \brief the atom ball diameter as a multiple of the bond width (1 to 10) */
+void set_ball_stick_ratio(float ratio);
+/*! \brief the atom ball diameter as a multiple of the bond width */
+float get_ball_stick_ratio();
+/*! \brief 1: atom balls are drawn at the ball-stick ratio; 0 (the default):
+    they are drawn at the bond width, joining the sticks without a visible ball */
+void set_ball_and_stick_representation(int state);
+/*! \brief is "Ball-and-Stick Representation" on? */
+int get_ball_and_stick_representation();
+/*! \brief 1: water and ion balls are drawn at the water ball ratio; 0 (the
+    default): they are drawn larger than other atom balls by a fixed factor */
+void set_scale_waters(int state);
+/*! \brief is "Scale Waters" on? */
+int get_scale_waters();
+/*! \brief the water and ion ball diameter as a multiple of the bond width (1 to 10),
+    used when "Scale Waters" is on */
+void set_water_ball_ratio(float ratio);
+/*! \brief the water and ion ball diameter as a multiple of the bond width */
+float get_water_ball_ratio();
 /*! \brief draw molecule number imol in CA+Ligands mode coloured by user-defined atom colours */
 void graphics_to_user_defined_atom_colours_representation(int imol);
 /*! \brief draw molecule number imol all atoms coloured by user-defined atom colours */

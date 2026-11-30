@@ -23,6 +23,7 @@
 #endif
 
 #include "compat/coot-sysdep.h"
+#include "bandicoot-pixel-scale.hh"
 
 #include <algorithm>
 #include <iomanip>
@@ -267,7 +268,7 @@ graphics_info_t::graphics_ligand_view() {
 	    glColor3fv(col);
 	    double x_pos = ext.first.x;
 	    double y_pos = ext.first.y;
-	    glLineWidth(1.0);
+	    bandicoot_line_width(1.0);
 	    glBegin(GL_LINES);
 	    glVertex3d(x_pos-1, y_pos,   0);
 	    glVertex3d(x_pos+1, y_pos,   0);
@@ -276,7 +277,7 @@ graphics_info_t::graphics_ligand_view() {
 	    glEnd();
 	 } 
 	 
-	 glLineWidth(2.0);
+	 bandicoot_line_width(2.0);
 	 g.graphics_ligand_mol.render();
 
 	 if (0) {
