@@ -232,9 +232,12 @@ if [ "$run_runtime" = 1 ]; then
         run_traced "$work" env -i "${env_list[@]}" \
             strace -f -qq -e trace=%file -o "$work/strace.log" "$LAUNCHER"
         [ "$RUN_OK" = 1 ] || { rm -rf "$work"; exit 2; }
-        # strace quotes every path argument; report each distinct one.
+        # strace quotes every path argument; report each distinct one. The
+        # system font and MIME search paths under /usr/local/share are read on
+        # every Linux system and are not a dependency.
         grep -oE "\"[^\"]*\"" "$work/strace.log" 2>/dev/null | tr -d '"' | \
-            grep -E "$PATH_RE" | sort -u > "$work/hits"
+            grep -E "$PATH_RE" | \
+            grep -vE '^/usr/local/share/+(fonts|mime)(/|$)' | sort -u > "$work/hits"
         while IFS= read -r h; do finding "runtime access $h"; done < "$work/hits"
     fi
     rm -rf "$work"
