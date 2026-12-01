@@ -1140,8 +1140,14 @@ private:
             v.push_back({ i.widget, i.shown, i.shown_by_default });
          return v;
       };
+      // the settings menu has no OK button, so its choices are saved at once
       h.choose_icon_set = [](bool main_only) {
          bandicoot_core_sidebar_show_icon_set(main_only);
+         bandicoot_core_save_preferences();
+      };
+      h.choose_style = [](wxui::Sidebar::Style style) {
+         bandicoot_core_set_sidebar_style(int(style));
+         bandicoot_core_save_preferences();
       };
       h.is_docked = [this]() { return docked; };
       h.dock_side = [this]() { return side; };

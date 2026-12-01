@@ -41,6 +41,9 @@ public:
       std::function<void(const std::string &action, const std::string &label, bool state)> on_select;
       std::function<std::vector<IconState>()> icon_states;
       std::function<void(bool main_icons_only)> choose_icon_set;
+      // a style picked from the settings menu, to be applied and kept;
+      // unset: applied for this session only
+      std::function<void(Style style)> choose_style;
       // whether the sidebar is in the main window, and a request to move it
       // out of (or back into) it; unset: no Dock/Undock item
       std::function<bool()> is_docked;

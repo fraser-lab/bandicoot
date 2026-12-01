@@ -375,7 +375,8 @@ void Sidebar::show_settings_menu() {
    menu.Bind(wxEVT_MENU, [this](wxCommandEvent &ev) {
       int id = ev.GetId();
       if (id >= ID_STYLE && id < ID_STYLE + 3) {
-         set_style(Style(id - ID_STYLE + 1));
+         Style picked = Style(id - ID_STYLE + 1);
+         if (hooks.choose_style) hooks.choose_style(picked); else set_style(picked);
       } else if (id == ID_MAIN_ICONS || id == ID_ALL_ICONS) {
          if (hooks.choose_icon_set) hooks.choose_icon_set(id == ID_MAIN_ICONS);
          refresh_icons();
