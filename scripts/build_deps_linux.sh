@@ -83,18 +83,26 @@ if ! echo | "${CXX:-g++}" -dM -E -x c++ - 2>/dev/null | grep -q __clang__ && [ "
 fi
 
 # --- system packages these builds need (Debian / Ubuntu) ---------------------
+# "a|b": either package will do. Newer releases renamed some packages and keep
+# the old name only as an alias, which apt installs but dpkg-query does not see.
+# The first name is the one suggested, as apt resolves it on every release.
 APT_PACKAGES="
 build-essential autoconf automake libtool pkg-config intltool libxml-parser-perl cmake curl
-libgtk2.0-dev libgail-dev libcairo2-dev libglu1-mesa-dev libeigen3-dev libfreetype6-dev
+libgtk2.0-dev libgail-dev libcairo2-dev libglu1-mesa-dev libeigen3-dev libfreetype6-dev|libfreetype-dev
 libpng-dev libjpeg-dev libtiff-dev zlib1g-dev libexpat1-dev
-libssl-dev libffi-dev libbz2-dev libreadline-dev libsqlite3-dev liblzma-dev libncursesw5-dev uuid-dev
+libssl-dev libffi-dev libbz2-dev libreadline-dev libsqlite3-dev liblzma-dev libncursesw5-dev|libncurses-dev uuid-dev
 "
 if [ -z "${BANDICOOT_SKIP_PACKAGE_CHECK:-}" ] && command -v dpkg-query >/dev/null 2>&1; then
     _missing=""
     for p in ${APT_PACKAGES}; do
-        if ! dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then
-            _missing="${_missing} $p"
-        fi
+        _found=""
+        for _alt in ${p//|/ }; do
+            if dpkg-query -W -f='${Status}' "${_alt}" 2>/dev/null | grep -q "install ok installed"; then
+                _found=1
+                break
+            fi
+        done
+        [ -n "${_found}" ] || _missing="${_missing} ${p%%|*}"
     done
     if [ -n "${_missing}" ]; then
         echo "!! build_deps_linux.sh: missing system packages:${_missing}" >&2

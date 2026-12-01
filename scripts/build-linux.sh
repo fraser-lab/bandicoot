@@ -102,18 +102,26 @@ esac
 # --- system packages (Debian / Ubuntu) ---------------------------------------
 # gobjc++ is needed only because configure probes for an Objective-C++
 # compiler (no Objective-C++ is compiled on Linux).
+# "a|b": either package will do. Newer releases renamed some packages and keep
+# the old name only as an alias, which apt installs but dpkg-query does not see.
+# The first name is the one suggested, as apt resolves it on every release.
 APT_PACKAGES="
 build-essential autoconf automake libtool pkg-config intltool libxml-parser-perl ${OBJCXX_PACKAGE} cmake curl
-libgtk2.0-dev libgail-dev libcairo2-dev libglu1-mesa-dev freeglut3-dev libxmu-dev
+libgtk2.0-dev libgail-dev libcairo2-dev libglu1-mesa-dev freeglut3-dev|libglut-dev libxmu-dev
 libpng-dev libjpeg-dev libtiff-dev zlib1g-dev libexpat1-dev libsqlite3-dev libcurl4-openssl-dev
 "
 if [ -z "${BANDICOOT_SKIP_PACKAGE_CHECK:-}" ]; then
     if command -v dpkg-query >/dev/null 2>&1; then
         _missing=""
         for p in ${APT_PACKAGES}; do
-            if ! dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then
-                _missing="${_missing} $p"
-            fi
+            _found=""
+            for _alt in ${p//|/ }; do
+                if dpkg-query -W -f='${Status}' "${_alt}" 2>/dev/null | grep -q "install ok installed"; then
+                    _found=1
+                    break
+                fi
+            done
+            [ -n "${_found}" ] || _missing="${_missing} ${p%%|*}"
         done
         if [ -n "${_missing}" ]; then
             echo "!! build-linux.sh: missing system packages:${_missing}" >&2
