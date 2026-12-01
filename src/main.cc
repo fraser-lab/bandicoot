@@ -135,6 +135,7 @@
 #include "rotate-translate-modes.hh"
 
 #include "change-dir.hh"
+#include "utils/coot-utils.hh"
 #include "curlew.hh"
 
 void show_citation_request();
@@ -771,6 +772,9 @@ main (int argc, char *argv[]) {
    // Mac users often start somewhere where thy can't write files
    // 
    change_directory_maybe();
+   // where file dialogs open when set to the launch folder; scripts may
+   // change the working directory later
+   graphics_info_t::launch_directory = coot::util::current_working_dir();
 
 
 #if !defined(USE_GUILE) && !defined(USE_PYTHON)

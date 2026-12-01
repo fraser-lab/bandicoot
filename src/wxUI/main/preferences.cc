@@ -373,6 +373,10 @@ private:
       wxBoxSizer *col;
       wxPanel *page = new_page(notebook, col);
 
+      YesNo paths = yes_no(page, col, "File Dialogs Path",
+                           [](bool last) { bandicoot_core_set_file_dialogs_launch_folder(! last); },
+                           "Last viewed folder (default)", "Bandicoot launch folder");
+
       wxStaticBoxSizer *ar = frame(page, "Dock Accept/Reject Dialog?");
       wxWindow *arb = ar->GetStaticBox();
       // created yes, no, then the pair under yes, so the two groups stay apart
@@ -443,7 +447,7 @@ private:
          if (hooks.sequence_view_rows_changed) hooks.sequence_view_rows_changed();
       });
 
-      refreshers.push_back([=, this]() {
+      refreshers.push_back([=, this]() mutable {
          bool docked = bandicoot_core_ar_docked();
          ar_yes->SetValue(docked);
          ar_no->SetValue(! docked);
@@ -459,6 +463,7 @@ private:
          state_auto->SetValue(load == 2);
          state_ask->SetValue(load == 1);
          state_never->SetValue(load == 0);
+         paths.set(! bandicoot_core_file_dialogs_launch_folder());
       });
       return { page, "Dialogs" };
    }
@@ -1529,6 +1534,7 @@ private:
       bandicoot_core_set_smooth_scroll_limit(d.smooth_scroll_limit);
       bandicoot_core_set_flat_trackball(d.flat_trackball);
       bandicoot_core_set_load_saved_state(d.load_saved_state);
+      bandicoot_core_set_file_dialogs_launch_folder(d.file_dialogs_launch_folder);
 
       // as in Coot, every category goes back, not only the one shown
       bandicoot_display_preferences p = bandicoot_core_display_preference_defaults();

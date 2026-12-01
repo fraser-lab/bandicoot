@@ -86,6 +86,9 @@
 #define PREFERENCES_BALL_AND_STICK                57
 #define PREFERENCES_SCALE_WATERS                  58
 #define PREFERENCES_WATER_BALL_RATIO              59
+// BANDICOOT: "File Dialogs Path" (Preferences > General > Dialogs): 1 when file
+// dialogs always open in the folder Bandicoot was started from
+#define PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER     60
 
 #define MODEL_TOOLBAR                              0
 #define MAIN_TOOLBAR                               1

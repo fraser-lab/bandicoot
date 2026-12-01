@@ -3893,6 +3893,15 @@ void set_clear_labels_on_double_click(int state) {
    graphics_info_t::clear_labels_on_double_click_flag = state ? 1 : 0;
 }
 
+void set_file_dialogs_open_in_launch_folder(int state) {
+
+   graphics_info_t::file_dialogs_launch_folder_flag = state ? 1 : 0;
+}
+
+int get_file_dialogs_open_in_launch_folder() {
+   return graphics_info_t::file_dialogs_launch_folder_flag;
+}
+
 int bandicoot_fill_molecule_slots(int n) {
 
    // an empty molecule is a closed one: no model, no map

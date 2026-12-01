@@ -1286,6 +1286,7 @@ bandicoot_general_preferences bandicoot_core_general_preference_defaults() {
    d.smooth_scroll_limit = default_float(PREFERENCES_SMOOTH_SCROLL_LIMIT, 10.0f);
    d.flat_trackball = default_int(PREFERENCES_VT_SURFACE, 2) == 1;
    d.load_saved_state = default_int(PREFERENCES_LOAD_SAVED_STATE, 1);
+   d.file_dialogs_launch_folder = default_int(PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER, 0) != 0;
    return d;
 }
 
@@ -1298,6 +1299,20 @@ int bandicoot_core_load_saved_state() {
 void bandicoot_core_set_load_saved_state(int when) {
    preferences_internal_change_value_int(PREFERENCES_LOAD_SAVED_STATE, when);
    set_run_state_file_status(when);
+}
+
+bool bandicoot_core_file_dialogs_launch_folder() {
+   return graphics_info_t::file_dialogs_launch_folder_flag != 0;
+}
+
+void bandicoot_core_set_file_dialogs_launch_folder(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER, on ? 1 : 0);
+   set_file_dialogs_open_in_launch_folder(on ? 1 : 0);
+}
+
+std::string bandicoot_core_file_dialog_fixed_directory() {
+   if (! graphics_info_t::file_dialogs_launch_folder_flag) return std::string();
+   return graphics_info_t::launch_directory;
 }
 
 extern "C" void bandicoot_save_sequence_view_max_chains(int n);

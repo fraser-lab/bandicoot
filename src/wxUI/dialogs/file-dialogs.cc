@@ -2,6 +2,7 @@
 
 #include "wxUI/dialogs/file-dialogs.hh"
 #include "wxUI/dialogs/file-panel-size.hh"
+#include "wxUI/bridge/core-bridge.hh"
 
 #include <wx/dirdlg.h>
 #include <wx/filedlg.h>
@@ -96,6 +97,14 @@ void remember_directory(FileRequest &request, const wxString &path) {
    request.directory = wxFileName(path).GetPath();
 }
 
+// The launch folder when the preference asks for it, else the caller's start.
+// The caller still records the folder used, so turning the preference off
+// resumes from there.
+wxString start_directory(const wxString &requested) {
+   std::string fixed = bandicoot_core_file_dialog_fixed_directory();
+   return fixed.empty() ? requested : wxString::FromUTF8(fixed);
+}
+
 } // namespace
 
 wxString wildcard_for(const std::vector<FileType> &types, bool add_all_files) {
@@ -115,7 +124,7 @@ wxString wildcard_for(const std::vector<FileType> &types, bool add_all_files) {
 std::vector<wxString> open_files(wxWindow *parent, FileRequest &request) {
 
    long style = wxFD_OPEN | wxFD_FILE_MUST_EXIST | (request.multiple ? wxFD_MULTIPLE : 0);
-   wxFileDialog d(parent, request.title, request.directory, wxEmptyString,
+   wxFileDialog d(parent, request.title, start_directory(request.directory), wxEmptyString,
                   wildcard_for(request.types, true), style);
    d.SetFilterIndex(request.type_index);
 
@@ -131,7 +140,7 @@ std::vector<wxString> open_files(wxWindow *parent, FileRequest &request) {
 
 wxString save_file(wxWindow *parent, FileRequest &request) {
 
-   wxFileDialog d(parent, request.title, request.directory, request.file_name,
+   wxFileDialog d(parent, request.title, start_directory(request.directory), request.file_name,
                   wildcard_for(request.types, false), wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
    d.SetFilterIndex(request.type_index);
 
@@ -143,7 +152,7 @@ wxString save_file(wxWindow *parent, FileRequest &request) {
 }
 
 wxString choose_folder(wxWindow *parent, const wxString &title, const wxString &start) {
-   wxDirDialog d(parent, title, start, wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
+   wxDirDialog d(parent, title, start_directory(start), wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
    limit_file_panel_size();
    return d.ShowModal() == wxID_OK ? d.GetPath() : wxString();
 }

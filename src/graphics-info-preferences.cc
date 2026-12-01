@@ -380,6 +380,11 @@ graphics_info_t::save_preference_file(const std::string &filename, short int il)
 					g.preferences_internal[i].ivalue1, il));
        break;
 
+     case PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER:
+       commands.push_back(state_command("set-file-dialogs-open-in-launch-folder",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
      case PREFERENCES_SYMM_LABEL_COLOUR:
        commands.push_back(state_command("set-symmetry-atom-label-colour",
 					g.preferences_internal[i].fvalue1,
@@ -801,6 +806,11 @@ graphics_info_t::make_preferences_internal() {
 
   p.preference_type = PREFERENCES_LOAD_SAVED_STATE;
   p.ivalue1 = graphics_info_t::run_state_file_status;
+  ret.push_back(p);
+
+  // BANDICOOT: "File Dialogs Path"
+  p.preference_type = PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER;
+  p.ivalue1 = graphics_info_t::file_dialogs_launch_folder_flag;
   ret.push_back(p);
 
   p.preference_type = PREFERENCES_SYMM_LABEL_COLOUR;

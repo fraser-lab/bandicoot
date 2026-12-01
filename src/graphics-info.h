@@ -1304,6 +1304,10 @@ public:
    static coot::colour_holder symmetry_label_colour;
    // BANDICOOT: a double click on no atom clears all atom labels
    static int clear_labels_on_double_click_flag;
+   // BANDICOOT: file dialogs open in launch_directory, the working directory
+   // at startup, rather than the last folder used
+   static int file_dialogs_launch_folder_flag;
+   static std::string launch_directory;
    void remove_all_atom_labels();
 
    static int n_molecules() { return molecules.size();}

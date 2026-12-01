@@ -484,6 +484,7 @@ struct bandicoot_general_preferences {
    float smooth_scroll_limit = 10.0f;
    bool flat_trackball = false;
    int load_saved_state = 1;   // 0 never, 1 ask, 2 auto
+   bool file_dialogs_launch_folder = false;
 };
 // What Reset Defaults returns the General settings to.
 bandicoot_general_preferences bandicoot_core_general_preference_defaults();
@@ -505,6 +506,13 @@ void bandicoot_core_set_flat_trackball(bool flat);
 // The saved setting, which a command-line option can override for one run.
 int bandicoot_core_load_saved_state();
 void bandicoot_core_set_load_saved_state(int when);
+// Whether file dialogs always open in the launch folder rather than the last
+// folder used.
+bool bandicoot_core_file_dialogs_launch_folder();
+void bandicoot_core_set_file_dialogs_launch_folder(bool on);
+// Where every file dialog opens: the launch folder when that is set, else empty
+// (the caller's own choice stands).
+std::string bandicoot_core_file_dialog_fixed_directory();
 
 // The Bonds, Maps, Geometry and Colours settings. Angles in degrees, the map
 // radius in A, increments in e/A^3.

@@ -2471,6 +2471,12 @@ void set_symmetry_atom_label_colour(float red, float green, float blue);
 /*! \brief Bandicoot: whether a double click on no atom clears all atom labels */
 void set_clear_labels_on_double_click(int state);
 
+/*! \brief Bandicoot: 1: file dialogs always open in the folder Bandicoot was
+  started from; 0 (the default): in the last folder used */
+void set_file_dialogs_open_in_launch_folder(int state);
+/*! \brief Bandicoot: do file dialogs always open in the launch folder? */
+int get_file_dialogs_open_in_launch_folder();
+
 /*! \brief Bandicoot: add empty molecule slots until there are n of them, so
   that the next molecule made is number n. Returns the number of slots. */
 int bandicoot_fill_molecule_slots(int n);

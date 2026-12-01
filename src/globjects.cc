@@ -564,6 +564,8 @@ int       graphics_info_t::symmetry_atom_labels_expanded_flag = 1; // BANDICOOT:
 coot::colour_holder graphics_info_t::font_colour = coot::colour_holder(1.0, 0.8, 0.8);
 coot::colour_holder graphics_info_t::symmetry_label_colour = coot::colour_holder(0.7, 0.7, 1.0);
 int graphics_info_t::clear_labels_on_double_click_flag = 1;
+int graphics_info_t::file_dialogs_launch_folder_flag = 0;
+std::string graphics_info_t::launch_directory;
 
 #ifdef BANDICOOT_TEXT_TEXTURES
 // Labels are drawn from text textures placed in the 3D view (the "stroke"
