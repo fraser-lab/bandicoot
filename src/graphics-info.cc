@@ -43,10 +43,9 @@
 #include "bandicoot-time.hh"
 #include "bandicoot-gl-primitives.hh"
 
-#ifdef __APPLE__
+// text textures (macOS and Linux) and pixel scaling
 #include "bandicoot_appkit.h"
 #include "bandicoot-pixel-scale.hh"
-#endif
 
 #include <iostream>
 #include <dirent.h>   // for refmac dictionary files

@@ -60,8 +60,8 @@
 
 #ifdef __APPLE__
 #include "bandicoot_appkit.h"
-#include "bandicoot-pixel-scale.hh"
 #endif
+#include "bandicoot-pixel-scale.hh"
 
 #ifdef WINDOWS_MINGW
 // in windows we need these for some newer openGL functions
