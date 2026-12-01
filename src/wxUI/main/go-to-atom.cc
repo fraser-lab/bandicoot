@@ -6,6 +6,7 @@
 #include "wxUI/assets/icons.hh"
 #include "wxUI/assets/palette.hh"
 #include "wxUI/widgets/titled-panel.hh"
+#include "wxUI/dialogs/window-placement.hh"
 
 #include <wx/choice.h>
 #include <wx/dataview.h>
@@ -187,7 +188,7 @@ void GoToAtomWindow::open() {
    if (! IsShown()) {
       int x, y;
       if (bandicoot_core_goto_position(x, y))
-         Move(x, y);
+         move_or_centre(this, wxPoint(x, y));
       else
          CentreOnParent();
       // shown first: the fills only act on a window that is up

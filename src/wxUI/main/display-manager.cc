@@ -8,6 +8,7 @@
 #include "wxUI/assets/palette.hh"
 #include "wxUI/widgets/mixed-row.hh"
 #include "wxUI/widgets/row-list.hh"
+#include "wxUI/dialogs/window-placement.hh"
 
 #include <wx/checkbox.h>
 #include <wx/choice.h>
@@ -161,7 +162,7 @@ void DisplayManager::open() {
       bandicoot_dm_geometry g;
       if (bandicoot_core_dm_geometry(g)) {
          if (g.width > 0 && g.height > 0) SetSize(g.width, g.height);
-         Move(g.x, g.y);
+         move_or_centre(this, wxPoint(g.x, g.y));
       } else {
          CentreOnParent();
       }

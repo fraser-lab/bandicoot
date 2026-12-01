@@ -712,7 +712,9 @@ if UI_WX
 	wxUI/dialogs/click-through-dialog.hh \
 	wxUI/dialogs/click-through-dialog.cc \
 	wxUI/dialogs/file-dialogs.hh \
-	wxUI/dialogs/file-dialogs.cc
+	wxUI/dialogs/file-dialogs.cc \
+	wxUI/dialogs/window-placement.hh \
+	wxUI/dialogs/window-placement.cc
 if OS_DARWIN
    coot_bin_SOURCES += \
 	wxUI/main/mac-menu.mm        \

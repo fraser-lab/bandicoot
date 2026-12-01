@@ -8,6 +8,7 @@
 #include "wxUI/assets/palette.hh"
 #include "wxUI/widgets/click-through-list.hh"
 #include "wxUI/widgets/titled-panel.hh"
+#include "wxUI/dialogs/window-placement.hh"
 
 #include <wx/checkbox.h>
 #include <wx/dialog.h>
@@ -88,7 +89,7 @@ public:
    wxPoint *where;
 
    void place() {
-      if (where && *where != wxDefaultPosition) Move(*where); else CentreOnParent();
+      move_or_centre(this, where ? *where : wxDefaultPosition);
    }
 
 protected:

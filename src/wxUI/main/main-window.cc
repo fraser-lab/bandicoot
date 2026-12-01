@@ -64,6 +64,7 @@
 #include "wxUI/main/lidia-window.hh"
 #include "wxUI/main/sidebar.hh"
 #include "wxUI/assets/icons.hh"
+#include "wxUI/dialogs/window-placement.hh"
 
 namespace {
 
@@ -945,7 +946,7 @@ private:
          if (! accept_reject->IsShown()) {
             int x, y;
             if (bandicoot_core_ar_position(x, y))
-               accept_reject->Move(x, y);
+               wxui::move_or_centre(accept_reject, wxPoint(x, y));
             else
                accept_reject->CentreOnParent();
          }

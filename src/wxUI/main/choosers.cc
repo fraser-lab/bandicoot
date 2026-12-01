@@ -7,6 +7,7 @@
 #include "wxUI/assets/icons.hh"
 #include "wxUI/assets/palette.hh"
 #include "wxUI/widgets/titled-panel.hh"
+#include "wxUI/dialogs/window-placement.hh"
 
 #include <wx/button.h>
 #include <wx/checkbox.h>
@@ -56,7 +57,7 @@ public:
    void open(wxSizer *content) {
       panel->SetSizer(content);
       content->SetSizeHints(this);
-      if (where && *where != wxDefaultPosition) Move(*where); else CentreOnParent();
+      move_or_centre(this, where ? *where : wxDefaultPosition);
       Show();
    }
 

@@ -8,6 +8,7 @@
 #include "wxUI/dialogs/click-through-dialog.hh"
 #include "wxUI/dialogs/message.hh"
 #include "wxUI/widgets/titled-panel.hh"
+#include "wxUI/dialogs/window-placement.hh"
 
 #include <wx/checkbox.h>
 #include <wx/frame.h>
@@ -82,7 +83,7 @@ public:
       col->Add(close, 0, wxALIGN_RIGHT | wxLEFT | wxRIGHT | wxBOTTOM, 8);
       p->SetSizer(col);
       col->SetSizeHints(frame);
-      if (at != wxDefaultPosition) frame->Move(at); else frame->CentreOnParent();
+      move_or_centre(frame, at);
       frame->Show();
    }
 
@@ -235,7 +236,7 @@ void open_find_waters() {
 
    p->SetSizer(col);
    col->SetSizeHints(w);
-   if (find_waters_at != wxDefaultPosition) w->Move(find_waters_at); else w->CentreOnParent();
+   move_or_centre(w, find_waters_at);
    w->Show();
 }
 
