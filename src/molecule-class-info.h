@@ -730,7 +730,7 @@ public:        //                      public
       xskel_is_filled = 0; // not filled.
       skeleton_treenodemap_is_filled = 0;
 
-      draw_hydrogens_flag = 1;
+      draw_hydrogens_flag = draw_hydrogens_for_new_molecules;
       ghost_bond_width = 2.0;
 
       // initial bonds type (checked and reset in handle_read_draw_molecule)
@@ -1329,6 +1329,9 @@ public:        //                      public
    // now coot makes many draw_vectors by sending off a "set" - sets of planes - calculated in threads.
    // no need for consolidation before draw time.
    std::vector<coot::CartesianPairInfo> draw_vector_sets;
+   // BANDICOOT: whether a model made from now on shows its hydrogens; set
+   // from the global hydrogen state when that is in use, else always 1
+   static int draw_hydrogens_for_new_molecules;
    static std::atomic<bool> draw_vector_sets_lock; // not here because implicitly deleted copy constructor(?)
    // const coot::CartesianPair* diff_map_draw_vectors;
    // int n_diff_map_draw_vectors;

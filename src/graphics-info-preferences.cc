@@ -385,6 +385,16 @@ graphics_info_t::save_preference_file(const std::string &filename, short int il)
 					g.preferences_internal[i].ivalue1, il));
        break;
 
+     case PREFERENCES_HYDROGENS_GLOBAL_STATE:
+       commands.push_back(state_command("set-global-hydrogen-start-state",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
+     case PREFERENCES_HYDROGENS_GLOBAL:
+       commands.push_back(state_command("set-apply-hydrogen-state-globally",
+					g.preferences_internal[i].ivalue1, il));
+       break;
+
      case PREFERENCES_SYMM_LABEL_COLOUR:
        commands.push_back(state_command("set-symmetry-atom-label-colour",
 					g.preferences_internal[i].fvalue1,
@@ -811,6 +821,16 @@ graphics_info_t::make_preferences_internal() {
   // BANDICOOT: "File Dialogs Path"
   p.preference_type = PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER;
   p.ivalue1 = graphics_info_t::file_dialogs_launch_folder_flag;
+  ret.push_back(p);
+
+  // BANDICOOT: global hydrogen state; the start state first, so that the
+  // switch, read after it, applies it
+  p.preference_type = PREFERENCES_HYDROGENS_GLOBAL_STATE;
+  p.ivalue1 = graphics_info_t::hydrogens_global_start_state;
+  ret.push_back(p);
+
+  p.preference_type = PREFERENCES_HYDROGENS_GLOBAL;
+  p.ivalue1 = graphics_info_t::hydrogens_global_flag;
   ret.push_back(p);
 
   p.preference_type = PREFERENCES_SYMM_LABEL_COLOUR;

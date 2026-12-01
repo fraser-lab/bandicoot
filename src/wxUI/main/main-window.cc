@@ -1374,6 +1374,10 @@ void bandicoot_wx_set_sidebar_docked(bool state) {
    else bandicoot_core_save_sidebar_docked(state);
 }
 
+void bandicoot_wx_set_hydrogens_toggle(bool on) {
+   wxui::set_top_toolbar_toggle("bandicoot_action_hydrogen_apply", on);
+}
+
 void bandicoot_wx_set_sidebar_style(int style) {
    if (main_frame && main_frame->get_sidebar())
       main_frame->get_sidebar()->set_style(sidebar_style(style));

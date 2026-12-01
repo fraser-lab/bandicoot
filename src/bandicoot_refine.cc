@@ -665,10 +665,7 @@ extern "C" gboolean bandicoot_action_backrub_apply(gpointer data) {
 
 extern "C" gboolean bandicoot_action_hydrogen_apply(gpointer data) {
     int on = GPOINTER_TO_INT(data);
-    int n = graphics_n_molecules();
-    for (int i = 0; i < n; ++i) {
-        if (is_valid_model_molecule(i)) set_draw_hydrogens(i, on);
-    }
+    set_hydrogens_shown_on_all_models(on);
     fprintf(stdout, "[bandicoot] Hydrogens: %s\n", on ? "on" : "off");
     fflush(stdout);
     return G_SOURCE_REMOVE;

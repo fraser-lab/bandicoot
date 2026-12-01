@@ -2477,6 +2477,21 @@ void set_file_dialogs_open_in_launch_folder(int state);
 /*! \brief Bandicoot: do file dialogs always open in the launch folder? */
 int get_file_dialogs_open_in_launch_folder();
 
+/*! \brief Bandicoot: show (1) or hide (0) hydrogens on every model, as the
+  Toggle Hydrogens button does; with the hydrogen state applied globally,
+  models read from now on follow it too */
+void set_hydrogens_shown_on_all_models(int state);
+/*! \brief Bandicoot: 1: newly read models follow the Toggle Hydrogens state;
+  0 (the default): they always show their hydrogens */
+void set_apply_hydrogen_state_globally(int state);
+/*! \brief Bandicoot: is the hydrogen state applied globally? */
+int get_apply_hydrogen_state_globally();
+/*! \brief Bandicoot: the hydrogen state (1 shown, 0 hidden) a session starts
+  with when it is applied globally; setting it also applies it now */
+void set_global_hydrogen_start_state(int state);
+/*! \brief Bandicoot: the hydrogen state a session starts with */
+int get_global_hydrogen_start_state();
+
 /*! \brief Bandicoot: add empty molecule slots until there are n of them, so
   that the next molecule made is number n. Returns the number of slots. */
 int bandicoot_fill_molecule_slots(int n);

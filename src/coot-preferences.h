@@ -89,6 +89,11 @@
 // BANDICOOT: "File Dialogs Path" (Preferences > General > Dialogs): 1 when file
 // dialogs always open in the folder Bandicoot was started from
 #define PREFERENCES_FILE_DIALOGS_LAUNCH_FOLDER     60
+// BANDICOOT: "Apply Hydrogen State Globally" and "Set State To" (Preferences >
+// Bonds > Hydrogens): whether newly read models follow the Toggle Hydrogens
+// state, and the state each session starts with
+#define PREFERENCES_HYDROGENS_GLOBAL              61
+#define PREFERENCES_HYDROGENS_GLOBAL_STATE        62
 
 #define MODEL_TOOLBAR                              0
 #define MAIN_TOOLBAR                               1

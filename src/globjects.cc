@@ -131,6 +131,7 @@ bool bandicoot_wx_step_list(int step);
 
 std::vector<molecule_class_info_t> graphics_info_t::molecules;
 std::atomic<bool> molecule_class_info_t::draw_vector_sets_lock(false);
+int molecule_class_info_t::draw_hydrogens_for_new_molecules = 1;
 
 
 // Initialize the graphics_info_t mouse positions
@@ -565,6 +566,8 @@ coot::colour_holder graphics_info_t::font_colour = coot::colour_holder(1.0, 0.8,
 coot::colour_holder graphics_info_t::symmetry_label_colour = coot::colour_holder(0.7, 0.7, 1.0);
 int graphics_info_t::clear_labels_on_double_click_flag = 1;
 int graphics_info_t::file_dialogs_launch_folder_flag = 0;
+int graphics_info_t::hydrogens_global_flag = 0;
+int graphics_info_t::hydrogens_global_start_state = 1;
 std::string graphics_info_t::launch_directory;
 
 #ifdef BANDICOOT_TEXT_TEXTURES

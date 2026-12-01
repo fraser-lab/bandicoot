@@ -46,6 +46,8 @@ void bandicoot_wx_set_status_text(const std::string &text);
 // changes redraws once), and apply a style (1 icons, 2 icons and text, 3 text).
 void bandicoot_wx_sidebar_refresh();
 void bandicoot_wx_set_sidebar_style(int style);
+// The top toolbar's Toggle Hydrogens button, shown on or off.
+void bandicoot_wx_set_hydrogens_toggle(bool on);
 // Whether the sidebar is docked in the main window; dock or undock it (and
 // remember the choice).
 bool bandicoot_wx_sidebar_is_docked();

@@ -1386,6 +1386,8 @@ bandicoot_display_preferences bandicoot_core_display_preferences() {
    p.ball_stick_ratio = graphics_info_t::ball_stick_ratio;
    p.ball_and_stick = graphics_info_t::ball_and_stick;
    p.scale_waters = graphics_info_t::scale_waters;
+   p.hydrogens_global = graphics_info_t::hydrogens_global_flag != 0;
+   p.hydrogens_start_on = graphics_info_t::hydrogens_global_start_state != 0;
    p.water_ball_ratio = graphics_info_t::water_ball_ratio;
    p.bond_scheme = bandicoot_bond_scheme_row(graphics_info_t::default_bonds_box_type);
    p.bond_colour_rotation = graphics_info_t::rotate_colour_map_on_read_pdb;
@@ -1421,6 +1423,8 @@ bandicoot_display_preferences bandicoot_core_display_preference_defaults() {
    d.ball_stick_ratio = default_float(PREFERENCES_BALL_STICK_RATIO, now.ball_stick_ratio);
    d.ball_and_stick = default_int(PREFERENCES_BALL_AND_STICK, now.ball_and_stick) != 0;
    d.scale_waters = default_int(PREFERENCES_SCALE_WATERS, now.scale_waters) != 0;
+   d.hydrogens_global = default_int(PREFERENCES_HYDROGENS_GLOBAL, 0) != 0;
+   d.hydrogens_start_on = default_int(PREFERENCES_HYDROGENS_GLOBAL_STATE, 1) != 0;
    d.water_ball_ratio = default_float(PREFERENCES_WATER_BALL_RATIO, now.water_ball_ratio);
    const coot::preference_info_t *scheme = preference_default(PREFERENCES_DEFAULT_BOND_DISPLAY_SCHEME);
    d.bond_scheme = scheme ? bandicoot_bond_scheme_row(scheme->ivalue1) : now.bond_scheme;
@@ -1483,6 +1487,16 @@ void bandicoot_core_set_ball_stick_ratio(float ratio) {
 void bandicoot_core_set_ball_and_stick(bool on) {
    preferences_internal_change_value_int(PREFERENCES_BALL_AND_STICK, on ? 1 : 0);
    set_ball_and_stick_representation(on ? 1 : 0);
+}
+
+void bandicoot_core_set_hydrogens_global(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_HYDROGENS_GLOBAL, on ? 1 : 0);
+   set_apply_hydrogen_state_globally(on ? 1 : 0);
+}
+
+void bandicoot_core_set_hydrogens_start_on(bool on) {
+   preferences_internal_change_value_int(PREFERENCES_HYDROGENS_GLOBAL_STATE, on ? 1 : 0);
+   set_global_hydrogen_start_state(on ? 1 : 0);
 }
 
 void bandicoot_core_set_scale_waters(bool on) {

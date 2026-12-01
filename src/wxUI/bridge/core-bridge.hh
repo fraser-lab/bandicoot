@@ -525,6 +525,8 @@ struct bandicoot_display_preferences {
    bool ball_and_stick = false;              // off: balls drawn at the bond width
    bool scale_waters = false;                // waters and ions use water_ball_ratio
    float water_ball_ratio = 1.5;             // water ball diameter / bond width, 1 to 10
+   bool hydrogens_global = false;            // new models follow the Toggle Hydrogens state
+   bool hydrogens_start_on = true;           // the state a session starts with
    int bond_scheme = -1;                     // in bandicoot_core_bond_scheme_labels(), -1 if none fits
    float bond_colour_rotation = 0;           // a new molecule's turn of the colour map
    bool carbons_only = false;
@@ -549,6 +551,8 @@ void bandicoot_core_set_scale_atom_balls_on_zoom(bool on);
 void bandicoot_core_set_ball_stick_ratio(float ratio);
 void bandicoot_core_set_ball_and_stick(bool on);
 void bandicoot_core_set_scale_waters(bool on);
+void bandicoot_core_set_hydrogens_global(bool on);
+void bandicoot_core_set_hydrogens_start_on(bool on);
 void bandicoot_core_set_water_ball_ratio(float ratio);
 void bandicoot_core_set_default_bond_scheme(int index);
 void bandicoot_core_set_bond_colour_rotation_on_read(float degrees);

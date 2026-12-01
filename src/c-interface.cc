@@ -142,6 +142,8 @@
 // #include "mtz-bits.h" stuff from here moved to cmtz-interface
 
 #ifdef BANDICOOT_UI_WX
+// The top toolbar's Toggle Hydrogens button, shown on or off.
+void bandicoot_wx_set_hydrogens_toggle(bool on);
 // The wx build's Go To Atom window (wxUI/bridge/core-bridge.cc).
 void bandicoot_wx_goto_target_changed();
 // And its Display Manager: false if it is not in place.
@@ -3900,6 +3902,43 @@ void set_file_dialogs_open_in_launch_folder(int state) {
 
 int get_file_dialogs_open_in_launch_folder() {
    return graphics_info_t::file_dialogs_launch_folder_flag;
+}
+
+void set_hydrogens_shown_on_all_models(int state) {
+
+   int on = state ? 1 : 0;
+   for (int i = 0; i < graphics_n_molecules(); i++)
+      if (is_valid_model_molecule(i))
+         set_draw_hydrogens(i, on);
+   if (graphics_info_t::hydrogens_global_flag)
+      molecule_class_info_t::draw_hydrogens_for_new_molecules = on;
+#ifdef BANDICOOT_UI_WX
+   bandicoot_wx_set_hydrogens_toggle(on);
+#endif
+}
+
+void set_apply_hydrogen_state_globally(int state) {
+
+   graphics_info_t::hydrogens_global_flag = state ? 1 : 0;
+   if (state)
+      set_hydrogens_shown_on_all_models(graphics_info_t::hydrogens_global_start_state);
+   else
+      molecule_class_info_t::draw_hydrogens_for_new_molecules = 1;
+}
+
+int get_apply_hydrogen_state_globally() {
+   return graphics_info_t::hydrogens_global_flag;
+}
+
+void set_global_hydrogen_start_state(int state) {
+
+   graphics_info_t::hydrogens_global_start_state = state ? 1 : 0;
+   if (graphics_info_t::hydrogens_global_flag)
+      set_hydrogens_shown_on_all_models(graphics_info_t::hydrogens_global_start_state);
+}
+
+int get_global_hydrogen_start_state() {
+   return graphics_info_t::hydrogens_global_start_state;
 }
 
 int bandicoot_fill_molecule_slots(int n) {

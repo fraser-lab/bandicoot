@@ -1307,6 +1307,10 @@ public:
    // BANDICOOT: file dialogs open in launch_directory, the working directory
    // at startup, rather than the last folder used
    static int file_dialogs_launch_folder_flag;
+   // BANDICOOT: whether newly read models follow the Toggle Hydrogens state,
+   // and the state (1 shown) a session starts with
+   static int hydrogens_global_flag;
+   static int hydrogens_global_start_state;
    static std::string launch_directory;
    void remove_all_atom_labels();
 

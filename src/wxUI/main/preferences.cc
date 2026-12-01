@@ -349,7 +349,7 @@ private:
       case 0:
          pages = { dialogs_page(), toolbar_page(), top_toolbar_page(), recentring_page(), hid_page() };
          break;
-      case 1: pages = { bond_parameters_page(), bond_colours_page(), cis_peptides_page() }; break;
+      case 1: pages = { bond_parameters_page(), bond_colours_page(), cis_peptides_page(), hydrogens_page() }; break;
       case 2: pages = { map_parameters_page(), map_colours_page(), map_drag_page() }; break;
       case 3: pages = { bond_colours_page(), map_colours_page(), colours_other_page() }; break;
       case 4:
@@ -807,6 +807,51 @@ private:
          balls_zoom.set(p.scale_atom_balls_on_zoom);
       });
       return { page, "Bond Parameters" };
+   }
+
+   // ---- Bonds > Hydrogens
+
+   std::pair<wxPanel *, wxString> hydrogens_page() {
+      wxBoxSizer *col;
+      wxPanel *page = new_page(notebook, col);
+
+      // Yes: newly read models follow the Toggle Hydrogens button, which each
+      // session starts at the state set here; No: they always show hydrogens
+      wxStaticBoxSizer *box = frame(page, "Apply Hydrogen State Globally");
+      wxWindow *b = box->GetStaticBox();
+      // created yes, no, then the pair under yes, so the two groups stay apart
+      wxRadioButton *yes = new wxRadioButton(b, wxID_ANY, "Yes", wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+      wxRadioButton *no = new wxRadioButton(b, wxID_ANY, "No");
+      wxStaticText *state_label = new wxStaticText(b, wxID_ANY, "Set State To");
+      wxRadioButton *on = new wxRadioButton(b, wxID_ANY, "On", wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+      wxRadioButton *off = new wxRadioButton(b, wxID_ANY, "Off");
+      wxBoxSizer *sub = new wxBoxSizer(wxVERTICAL);
+      sub->Add(state_label, 0, wxALL, 4);
+      sub->Add(on, 0, wxALL, 4);
+      sub->Add(off, 0, wxALL, 4);
+      box->Add(yes, 0, wxALL, 4);
+      box->Add(sub, 0, wxLEFT, 28);
+      box->Add(no, 0, wxALL, 4);
+      col->Add(box, 0, wxEXPAND | wxBOTTOM, 10);
+
+      auto sync = [this, box, sub, yes]() {
+         box->Show(sub, yes->GetValue());
+         Layout();
+      };
+      on_choose(yes, [sync]() { bandicoot_core_set_hydrogens_global(true); sync(); });
+      on_choose(no, [sync]() { bandicoot_core_set_hydrogens_global(false); sync(); });
+      on_choose(on, []() { bandicoot_core_set_hydrogens_start_on(true); });
+      on_choose(off, []() { bandicoot_core_set_hydrogens_start_on(false); });
+
+      refreshers.push_back([yes, no, on, off, sync]() {
+         bandicoot_display_preferences p = bandicoot_core_display_preferences();
+         yes->SetValue(p.hydrogens_global);
+         no->SetValue(! p.hydrogens_global);
+         on->SetValue(p.hydrogens_start_on);
+         off->SetValue(! p.hydrogens_start_on);
+         sync();
+      });
+      return { page, "Hydrogens" };
    }
 
    // ---- Bonds (and Colours) > Bond Colours
@@ -1545,6 +1590,8 @@ private:
       bandicoot_core_set_ball_stick_ratio(p.ball_stick_ratio);
       bandicoot_core_set_ball_and_stick(p.ball_and_stick);
       bandicoot_core_set_scale_waters(p.scale_waters);
+      bandicoot_core_set_hydrogens_start_on(p.hydrogens_start_on);
+      bandicoot_core_set_hydrogens_global(p.hydrogens_global);
       bandicoot_core_set_water_ball_ratio(p.water_ball_ratio);
       if (p.bond_scheme >= 0) bandicoot_core_set_default_bond_scheme(p.bond_scheme);
       bandicoot_core_set_bond_colour_rotation_on_read(p.bond_colour_rotation);
