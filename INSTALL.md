@@ -2,20 +2,22 @@
 
 These instructions cover the prebuilt distributions:
 
-- macOS: `bandicoot-<version>-darwin-arm64.tar.gz`
-- Linux: `bandicoot-<version>-linux-x86_64.tar.gz`
+- macOS  : `bandicoot-<version>-darwin-arm64.tar.gz`
+- Linux  : `bandicoot-<version>-linux-x86_64.tar.gz`
+- Windows: `bandicoot-<version>-windows-x86_64-setup.exe`
 
-If you're building from source instead, see [BUILD.md](BUILD.md).
+If you prefer to build Bandicoot from source code instead, see the [build from sources guide](BUILD.md).
 
-## Requirements
 
-- macOS Tahoe (26.x), Apple Silicon, or
-- Linux, x86_64: Ubuntu 22.04 or newer, or another distribution of similar age
-  or newer, with a graphical desktop (X11, or Wayland with XWayland) and OpenGL.
-  Tested on Ubuntu 22.04, 24.04 and 26.04. (Bandicoot also runs on Ubuntu 20.04,
-  but has to be built from sources.)
+## Install (Windows 11)
 
-## Install
+1. Run the executable `bandicoot-<version>-windows-x86_64-setup.exe`
+2. Follow instructions in the installer GUI
+3. Launch from the desktop shortcut or the Start menu
+
+## Install (MacOS and Linux)
+
+**NOTE**: Bandicoot has been tested on MacOS 26 Tahoe and Ubuntu 22.04, 24.04 and 26.04. It can be built from sources on Ubuntu 20.04. If you install or build Bandicoot on any other system and experience system-specific problems, we encourage you to submit a bug report through the [Bandicoot GitHub issues page](https://github.com/fraser-lab/bandicoot/issues).
 
 1. Extract the tarball anywhere:
 
@@ -30,7 +32,7 @@ If you're building from source instead, see [BUILD.md](BUILD.md).
    This creates a `bandicoot-<version>/` directory (e.g. `bandicoot_0.3.0.2`) with `bin/`, `lib/`, `libexec/`, `share/`, and a `setup.sh` helper.
 
 
-3. Run the one-time setup script:
+2. Run the one-time setup script:
    ```sh
    cd bandicoot-<version>
    ./setup.sh --add-to-path
@@ -43,7 +45,7 @@ If you're building from source instead, see [BUILD.md](BUILD.md).
    export PATH="$PWD/bin:$PATH"
    ```
 
-## Launch
+3. Launch
 
 	`./bandicoot-<version>/bin/bcoot`
 
@@ -51,7 +53,8 @@ or, with `PATH` set:
 
 	`bcoot`
 
-## Uninstall
+
+## Uninstall (MacOS and Linux)
 
 Delete the extracted directory. Bandicoot writes its own runtime files
 (`~/0-coot-history.{py,scm}`, `~/coot-backup/`) in the working directory
