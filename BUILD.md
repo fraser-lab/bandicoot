@@ -4,6 +4,7 @@ Targets:
 
 - **macOS Tahoe (26.x), Apple Silicon**: see [macOS](#macos).
 - **Linux, x86_64**: tested on Ubuntu 22.04, though buildable on 20.04; see [Linux](#linux).
+- **Windows 11, x86_64**: built in MSYS2; see [Windows](#windows).
 
 > Looking for the prebuilt app instead? See [INSTALL.md](INSTALL.md). The binary
 > tarballs are fully self-contained and need none of this.
@@ -141,9 +142,9 @@ fixes it.
 
 # Linux
 
-Tested on Ubuntu 20.04, x86_64. The scripts check for Debian/Ubuntu
+Tested on Ubuntu 22.04, 24.04 and 26.04. Can also be built on Ubuntu 20.04, but hasn't been tested in that environment in a while. The scripts check for Debian/Ubuntu
 packages with `dpkg`; on other distributions install the equivalents and set
-`BANDICOOT_SKIP_PACKAGE_CHECK=1`.
+`BANDICOOT_SKIP_PACKAGE_CHECK=1`. (Bandicoot hasn't been tested on any other Linux distributions so results may vary. Feel free to submit a bug report on the [Bandicoot GitHub issues page](https://github.com/fraser-lab/bandicoot/issues).)
 
 The libraries that distributions do not package, or package in a form
 Bandicoot cannot use, are built from pinned, checksum-verified sources:
@@ -274,3 +275,141 @@ run that stopped after compiling.
 - **After upgrading the distribution** — rebuild every dependency with
   `DEPS_FORCE=1 ./scripts/build_deps_linux.sh`: they were built against the
   previous release's system libraries.
+
+---
+
+# Windows
+
+Bandicoot builds on Windows 11 in the **UCRT64** environment of
+[MSYS2](https://www.msys2.org), with MinGW-w64 GCC and the same autotools build
+as the other platforms. The result is an x86_64 program; it also runs on
+Windows 11 on ARM, through Windows' x64 emulation.
+
+Most dependencies come from MSYS2's packages. The ones MSYS2 does not package,
+or packages in a form Bandicoot cannot use, are built from pinned,
+checksum-verified sources: FFTW 2, the GNOME canvas libraries, wxWidgets,
+gemmi, MMDB2, libccp4, SSM, Clipper and RDKit.
+
+## 1. Install MSYS2
+
+Install MSYS2 from [msys2.org](https://www.msys2.org) (the default location,
+`C:\msys64`, is fine). Then open **MSYS2 UCRT64** from the Start menu. Every
+command below runs in that shell; the build scripts refuse to run in any other
+MSYS2 environment.
+
+Bring MSYS2 up to date first:
+```sh
+pacman -Syu
+```
+If it asks you to close the shell, do so, open MSYS2 UCRT64 again and repeat
+`pacman -Syu` until there is nothing left to update.
+
+## 2. Install the MSYS2 packages
+
+```sh
+pacman -S --needed git make patch tar bzip2 xz curl perl intltool \
+    mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gcc-objc \
+    mingw-w64-ucrt-x86_64-autotools mingw-w64-ucrt-x86_64-pkgconf \
+    mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
+    mingw-w64-ucrt-x86_64-gtk2 mingw-w64-ucrt-x86_64-libart_lgpl \
+    mingw-w64-ucrt-x86_64-cairo mingw-w64-ucrt-x86_64-freetype \
+    mingw-w64-ucrt-x86_64-libpng mingw-w64-ucrt-x86_64-zlib \
+    mingw-w64-ucrt-x86_64-eigen3 mingw-w64-ucrt-x86_64-python \
+    mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-gsl \
+    mingw-w64-ucrt-x86_64-swig mingw-w64-ucrt-x86_64-freeglut \
+    mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-ntldd
+```
+
+Both build scripts check these and print the `pacman` line for anything
+missing. `gcc-objc` is needed only because `configure` probes for an
+Objective-C++ compiler; nothing is compiled as Objective-C++ on Windows.
+
+## 3. Clone the Bandicoot repository
+
+```sh
+git clone https://github.com/fraser-lab/bandicoot.git
+cd bandicoot
+```
+
+Clone with MSYS2's `git` (installed in step 2), in the UCRT64 shell. Git for
+Windows normally converts line endings to Windows style on checkout, and the
+build scripts do not run with those.
+
+## 4. Build the dependencies
+
+```sh
+./scripts/build_deps_windows.sh
+```
+
+This downloads, verifies and builds the libraries listed above into
+`/opt/bandicoot-deps` (inside MSYS2, so `C:\msys64\opt\bandicoot-deps` with the
+default MSYS2 location; no administrator rights needed). It needs network
+access throughout (RDKit's configure step also downloads three small libraries
+of its own); RDKit and wxWidgets take the longest. Re-runs skip whatever is
+already built.
+
+## 5. Build Bandicoot
+
+```sh
+./scripts/build-windows.sh
+```
+
+This configures, compiles and installs Bandicoot to `~/sw/bandicoot-install`
+(your MSYS2 home folder). Launch it from the UCRT64 shell:
+```sh
+~/sw/bandicoot-install/bin/bcoot
+```
+
+This install runs only from the UCRT64 shell: it uses MSYS2's own DLLs. For an
+installer that runs on any Windows 11 machine, see
+[Windows installer](#windows-installer).
+
+Both scripts ignore the Windows `PATH` (apart from Windows' own folders) and
+`PKG_CONFIG_PATH`, so other software installed on the machine cannot
+substitute its own tools or libraries for MSYS2's.
+
+## Windows options
+
+Set as environment variables on `./scripts/build-windows.sh`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PREFIX` | `~/sw/bandicoot-install` | install location |
+| `DEPS_PREFIX` | `/opt/bandicoot-deps` | the dependencies from `build_deps_windows.sh` |
+| `PYTHON` | `/ucrt64/bin/python3` | the Python embedded in Bandicoot |
+| `JOBS` | CPU count, at most one per 3 GB of RAM | parallel make jobs |
+| `BANDICOOT_INCREMENTAL=1` | — | skip `make clean`, recompiling only what changed |
+| `BANDICOOT_SKIP_PACKAGE_CHECK=1` | — | skip the MSYS2 package check |
+
+`build_deps_windows.sh` takes `DEPS_PREFIX` and `JOBS` too, and `DEPS_FORCE=1`
+rebuilds every dependency.
+
+## Windows installer
+
+The installer is made from the install built in step 5. It needs a few more
+MSYS2 packages:
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-nsis mingw-w64-ucrt-x86_64-binutils \
+    mingw-w64-ucrt-x86_64-python-numpy mingw-w64-ucrt-x86_64-python-matplotlib \
+    mingw-w64-ucrt-x86_64-gdk-pixbuf2 mingw-w64-ucrt-x86_64-ca-certificates
+```
+Then:
+```sh
+./scripts/package-windows.sh
+```
+
+This gathers Bandicoot, Python with numpy and matplotlib, and every DLL they
+load except Windows' own into a self-contained tree, checks the result, and
+writes `../releases/<version>/bandicoot-<version>-windows-x86_64-setup.exe`
+and its `.sha256`. The installed program needs no MSYS2. Test the installer on a
+machine, or a user account, without MSYS2 on its `PATH`.
+
+## Windows troubleshooting
+
+- **`must run in the MSYS2 UCRT64 shell`** — you opened a different MSYS2
+  shell (MSYS, MINGW64, CLANG64...). Open **MSYS2 UCRT64** from the Start menu.
+- **`$'\r': command not found`** — the repository was checked out with Windows
+  line endings. Clone it again with MSYS2's `git`, as in step 3.
+- **`missing MSYS2 packages`** — run the `pacman` line the script prints.
+- **The machine freezes during the build** — it ran out of memory. Set `JOBS`
+  lower, e.g. `JOBS=2 ./scripts/build-windows.sh`.

@@ -3,11 +3,12 @@
 
 # Bandicoot
 
-Bandicoot is a macOS-native fork of [Coot](https://www2.mrc-lmb.cam.ac.uk/personal/pemsley/coot/) 0.9.8.95, the structural biology macromolecular model-building program. It keeps most of Coot 0.9's functionality and look-and-feel, with a rebuilt user interface and new features that Coot 0.9 does not have.
+Bandicoot is a fork of [Coot](https://www2.mrc-lmb.cam.ac.uk/personal/pemsley/coot/) 0.9.8.95, the structural biology macromolecular model-building program. It keeps most of Coot 0.9's functionality and look-and-feel, with a rebuilt user interface and new features that Coot 0.9 does not have. Initially a MacOS-native app, Bandicoot is now also distributed for Linux and Windows.
 
-**RELEASES**: Tarballs of binary releases are found at https://github.com/fraser-lab/bandicoot/releases
+## Releases
 
-**NOTE** Bandicoot is a work in progress; users are welcome to log issues and issue pull requests.
+Tarballs of binary releases are found at https://github.com/fraser-lab/bandicoot/releases
+
 
 ## Why a fork?
 
@@ -15,7 +16,7 @@ The Crystallographic Object-Oriented Tool (Coot) has been the go-to suite of sof
 
 For a period of time, Coot 0.9.8.95 was completely unusable on MacOS versions of 26 and later due to incompatibility of the new OS with XQuartz, an X Windows emulator for MacOS on which Coot 0.9 relied for its graphics rendering. Bandicoot, a fork of Coot 0.9.8.95, initially addressed tis issue with macOS-specific fixes layered on top of upstream Coot. While XQuartz has been fixed and Coot 0.9.8.95 can again run on MacOS 26+, Bandicoot has become a stand-alone development project, with new features continually added. See [What changed vs Coot 0.9.8.95](#what-changed-vs-coot-09895) below for a list of major changes.
 
-**NOTE**: Starting with version 0.3.0.1, Bandicoot has also been ported to Linux. Version 0.3.1.2 and later is also installable on Windows 11.
+Starting with version 0.3.0.1, Bandicoot has also been ported to Linux. Version 0.3.1.2 and later is also installable on Windows 11.
 
 ## Quick start
 
