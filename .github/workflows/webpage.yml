@@ -1,0 +1,60 @@
+# Builds the Bandicoot webpage (webpage/) and publishes it to GitHub Pages.
+# Requires the repository's Pages source to be set to "GitHub Actions".
+
+name: Webpage
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "webpage/**"
+      - "INSTALL.md"
+      - "README.md"
+      - ".github/workflows/webpage.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer run waits rather than cancelling one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Always build from the default branch, also when triggered by a release tag.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Build site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          python3 webpage/build.py
+          --out "${{ runner.temp }}/site"
+          --repo "${{ github.repository }}"
+          --ref "${{ github.event.repository.default_branch }}"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
