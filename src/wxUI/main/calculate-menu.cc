@@ -18,6 +18,7 @@
 #include <wx/choice.h>
 #include <wx/dcclient.h>
 #include <wx/dialog.h>
+#include <wx/listbox.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
 #include <wx/statbox.h>
@@ -27,6 +28,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -676,6 +678,104 @@ void show_ncs_copy(wxWindow *parent, bool residue_range) {
    show(d, col);
 }
 
+// ------------------------------------------------------------ Extra Restraints
+
+// Self restraints hold a chain near its current shape during refinement.
+// The window stays open so that chains can be restrained and released in turn.
+void show_self_restraints(wxWindow *parent) {
+   MoleculeChooser::molecule_list models = bandicoot_core_goto_molecules();
+   if (models.empty()) {
+      info(parent, "No models to restrain");
+      return;
+   }
+   static int distance_choice = 1; // kept for the session
+   const std::vector<float> distances = { 3.7f, 4.3f, 5.0f };
+
+   wxDialog *d = new_dialog(parent, "Self Restraints");
+   wxBoxSizer *col = new wxBoxSizer(wxVERTICAL);
+   MoleculeChooser *chooser = new MoleculeChooser(d, wxEmptyString, models);
+   col->Add(chooser, 0, wxEXPAND | wxBOTTOM, 8);
+
+   col->Add(new wxStaticText(d, wxID_ANY, "Chain:"), 0, wxBOTTOM, 4);
+   wxListBox *chains = new wxListBox(d, wxID_ANY, wxDefaultPosition, wxSize(280, 150),
+                                     0, nullptr, wxLB_SINGLE);
+   col->Add(chains, 1, wxEXPAND | wxBOTTOM, 8);
+
+   wxBoxSizer *dist_row = new wxBoxSizer(wxHORIZONTAL);
+   dist_row->Add(new wxStaticText(d, wxID_ANY, wxString::FromUTF8("Distance cutoff (\xc3\x85):")),
+                 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+   wxChoice *dist = new wxChoice(d, wxID_ANY);
+   for (float x : distances) dist->Append(wxString::Format("%.1f", x));
+   dist->SetSelection(distance_choice);
+   dist_row->Add(dist, 0);
+   col->Add(dist_row, 0, wxBOTTOM, 8);
+
+   wxBoxSizer *act_row = new wxBoxSizer(wxHORIZONTAL);
+   wxButton *add = new wxButton(d, wxID_ANY, "Add / Replace");
+   wxButton *remove = new wxButton(d, wxID_ANY, "Remove");
+   act_row->Add(add, 0, wxRIGHT, 6);
+   act_row->Add(remove, 0);
+   col->Add(act_row, 0, wxBOTTOM, 10);
+
+   wxCheckBox *shown = new wxCheckBox(d, wxID_ANY, "Show extra restraints");
+   col->Add(shown, 0, wxBOTTOM, 10);
+
+   wxBoxSizer *close_row = new wxBoxSizer(wxHORIZONTAL);
+   close_row->AddStretchSpacer();
+   close_row->Add(new wxButton(d, wxID_CANCEL, "Close"), 0);
+   col->Add(close_row, 0, wxEXPAND);
+
+   // the chain IDs behind the list's rows
+   auto ids = std::make_shared<std::vector<std::string>>();
+   auto refresh = [chooser, chains, shown, add, remove, ids]() {
+      int imol = chooser->get_imol();
+      std::string keep;
+      int sel = chains->GetSelection();
+      if (sel != wxNOT_FOUND && sel < (int) ids->size()) keep = (*ids)[sel];
+      *ids = bandicoot_core_chain_ids(imol);
+      chains->Clear();
+      int keep_row = 0;
+      for (std::size_t i=0; i<ids->size(); i++) {
+         unsigned int n = bandicoot_core_self_restraint_count(imol, (*ids)[i]);
+         wxString state = n == 0 ? wxString("no self restraints")
+                                 : wxString::Format("%u self restraints", n);
+         chains->Append(wxString::FromUTF8((*ids)[i]) + "    (" + state + ")");
+         if ((*ids)[i] == keep) keep_row = i;
+      }
+      if (! ids->empty()) chains->SetSelection(keep_row);
+      add->Enable(! ids->empty());
+      remove->Enable(! ids->empty());
+      shown->SetValue(bandicoot_core_extra_restraints_shown(imol));
+   };
+   auto chosen_chain = [chains, ids]() {
+      int sel = chains->GetSelection();
+      return (sel == wxNOT_FOUND || sel >= (int) ids->size()) ? std::string() : (*ids)[sel];
+   };
+
+   chooser->on_change = [refresh](int) { refresh(); };
+   add->Bind(wxEVT_BUTTON, [chooser, dist, distances, chosen_chain, refresh](wxCommandEvent &) {
+      std::string chain = chosen_chain();
+      if (chain.empty()) { wxBell(); return; }
+      distance_choice = dist->GetSelection();
+      wxBusyCursor busy;
+      bandicoot_core_add_self_restraints(chooser->get_imol(), chain, distances[distance_choice]);
+      refresh();
+   });
+   remove->Bind(wxEVT_BUTTON, [chooser, chosen_chain, refresh](wxCommandEvent &) {
+      std::string chain = chosen_chain();
+      if (chain.empty()) { wxBell(); return; }
+      bandicoot_core_remove_self_restraints(chooser->get_imol(), chain);
+      refresh();
+   });
+   shown->Bind(wxEVT_CHECKBOX, [chooser, shown](wxCommandEvent &) {
+      bandicoot_core_show_extra_restraints(chooser->get_imol(), shown->IsChecked());
+   });
+
+   refresh();
+   d->SetMinSize(wxSize(320, -1));
+   show(d, col);
+}
+
 // The Calculate menu's items, by the GTK build's handler names.
 const std::map<std::string, std::function<void(wxWindow *)>> &calculate_actions() {
    static const std::map<std::string, std::function<void(wxWindow *)>> actions = {
@@ -684,6 +784,7 @@ const std::map<std::string, std::function<void(wxWindow *)>> &calculate_actions(
       { "on_ncs_maps1_activate",                show_ncs_maps },
       { "BNCS_COPY_RESIDUE_RANGE",              [](wxWindow *p) { show_ncs_copy(p, true); } },
       { "BNCS_COPY_CHAIN",                      [](wxWindow *p) { show_ncs_copy(p, false); } },
+      { "BXR_SELF_RESTRAINTS",                  show_self_restraints },
       { "on_calculate_updating_maps1_activate", show_updating_maps },
       { "on_move_molecule_here1_activate",      show_move_molecule_here },
       { "on_lsq_superpose1_activate",           show_lsq_superpose },
@@ -736,6 +837,42 @@ void show_map_skeleton(wxWindow *parent, const wxString &note, std::function<voi
    show(d, col);
 }
 
+
+// ------------------------------------------------------------ Extra Restraints submenus
+
+namespace {
+const char *display_list = "bxr_display_extra_restraints";
+const char *delete_list = "bxr_delete_all_extra_restraints";
+}
+
+bool is_calculate_molecule_list(const std::string &list) {
+   return list == display_list || list == delete_list;
+}
+
+std::vector<std::pair<int, std::string>> calculate_molecules(const std::string &list) {
+   std::vector<std::pair<int, std::string>> v = bandicoot_core_goto_molecules();
+   for (auto &m : v) {
+      if (list == display_list) {
+         m.second += bandicoot_core_extra_restraints_shown(m.first) ? "  (shown)" : "  (hidden)";
+      } else {
+         unsigned int n = bandicoot_core_extra_restraint_count(m.first);
+         m.second += n == 0 ? std::string("  (none)") : "  (" + std::to_string(n) + ")";
+      }
+   }
+   return v;
+}
+
+void run_calculate_molecule(wxWindow *parent, const std::string &list, int imol) {
+   if (list == display_list) {
+      bandicoot_core_show_extra_restraints(imol, ! bandicoot_core_extra_restraints_shown(imol));
+   } else if (list == delete_list) {
+      unsigned int n = bandicoot_core_extra_restraint_count(imol);
+      if (n == 0) return;
+      wxString q = wxString::Format("Delete all %u extra restraints of this model?", n);
+      if (confirm(parent, q, "Delete"))
+         bandicoot_core_delete_all_extra_restraints(imol);
+   }
+}
 
 bool is_calculate_action(const std::string &action) {
    return calculate_actions().count(action) > 0;

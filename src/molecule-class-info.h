@@ -3200,6 +3200,10 @@ public:        //                      public
 				       const coot::protein_geometry &geom);
    void generate_local_self_restraints(int selHnd, float local_dist_max,
 				       const coot::protein_geometry &geom);
+   // Self restraints are Geman-McClure restraints; these act on those with
+   // either atom in chain_id, leaving other chains' restraints alone.
+   unsigned int n_self_restraints_for_chain(const std::string &chain_id) const;
+   void delete_self_restraints_for_chain(const std::string &chain_id);
 
    void add_parallel_plane_restraint(coot::residue_spec_t spec_1,
 				     coot::residue_spec_t spec_2);

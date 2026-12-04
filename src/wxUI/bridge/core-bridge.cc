@@ -2378,6 +2378,41 @@ void bandicoot_core_copy_ncs_chain(int imol, const std::string &master_chain_id)
    copy_from_ncs_master_to_others(imol, master_chain_id.c_str());
 }
 
+unsigned int bandicoot_core_self_restraint_count(int imol, const std::string &chain_id) {
+   if (! is_valid_model_molecule(imol)) return 0;
+   return graphics_info_t::molecules[imol].n_self_restraints_for_chain(chain_id);
+}
+
+void bandicoot_core_add_self_restraints(int imol, const std::string &chain_id, float max_dist) {
+   generate_local_self_restraints(imol, chain_id.c_str(), max_dist);
+}
+
+void bandicoot_core_remove_self_restraints(int imol, const std::string &chain_id) {
+   if (! is_valid_model_molecule(imol)) return;
+   graphics_info_t::molecules[imol].delete_self_restraints_for_chain(chain_id);
+   graphics_draw();
+}
+
+unsigned int bandicoot_core_extra_restraint_count(int imol) {
+   if (! is_valid_model_molecule(imol)) return 0;
+   const coot::extra_restraints_t &r = graphics_info_t::molecules[imol].extra_restraints;
+   return r.bond_restraints.size() + r.angle_restraints.size() + r.torsion_restraints.size()
+        + r.geman_mcclure_restraints.size() + r.start_pos_restraints.size()
+        + r.target_position_restraints.size() + r.parallel_plane_restraints.size();
+}
+
+bool bandicoot_core_extra_restraints_shown(int imol) {
+   return extra_restraints_are_shown(imol) != 0;
+}
+
+void bandicoot_core_show_extra_restraints(int imol, bool on) {
+   set_show_extra_restraints(imol, on ? 1 : 0);
+}
+
+void bandicoot_core_delete_all_extra_restraints(int imol) {
+   delete_all_extra_restraints(imol);
+}
+
 std::vector<std::pair<int, std::string>> bandicoot_core_difference_maps() {
    std::vector<std::pair<int, std::string>> v;
    for (int imol=0; imol<graphics_info_t::n_molecules(); imol++)

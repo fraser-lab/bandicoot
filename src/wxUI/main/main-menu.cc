@@ -299,6 +299,11 @@ const std::vector<MenuEntry> entries = {
       }),
       submenu("Calculate", {
          item("Align & Mutate...", "on_align_and_mutate1_activate"),
+         submenu("Extra Restraints", {
+            item("Self Restraints...", "BXR_SELF_RESTRAINTS"),
+            molecule_submenu("Display Extra Restraints", "bxr_display_extra_restraints"),
+            molecule_submenu("Delete All Extra Restraints", "bxr_delete_all_extra_restraints"),
+         }),
          submenu("Fit Loop", {
             item("Fit Loop by Database Search...", "on_fit_loop_by_database_search1_activate"),
             item("Fit Loop by Rama Search...", "on_fit_loop_by_rama_search1_activate"),

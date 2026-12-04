@@ -480,9 +480,11 @@ public:
          report_unconnected(path, action);
       };
       hooks.has_molecule_list = [](const std::string &list) {
-         return list == "sequence_view1" || list == "map_colour1" || wxui::is_validate_molecule_list(list);
+         return list == "sequence_view1" || list == "map_colour1" || wxui::is_validate_molecule_list(list)
+             || wxui::is_calculate_molecule_list(list);
       };
       hooks.molecules = [](const std::string &list) {
+         if (wxui::is_calculate_molecule_list(list)) return wxui::calculate_molecules(list);
          return list == "map_colour1" ? bandicoot_core_maps_for_fitting()
                                       : bandicoot_core_goto_molecules();
       };
@@ -491,6 +493,8 @@ public:
          if (list == "map_colour1") CallAfter([this, imol]() { wxui::show_map_colour(this, imol); });
          if (wxui::is_validate_molecule_list(list))
             CallAfter([this, list, imol]() { wxui::run_validate_molecule(this, list, imol); });
+         if (wxui::is_calculate_molecule_list(list))
+            CallAfter([this, list, imol]() { wxui::run_calculate_molecule(this, list, imol); });
       };
       hooks.is_checked = [](const std::string &action) {
          if (action == "on_background_black1_activate") return bandicoot_core_background_is_black() ? 1 : 0;

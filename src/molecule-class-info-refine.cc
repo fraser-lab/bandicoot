@@ -563,6 +563,10 @@ molecule_class_info_t::generate_local_self_restraints(float local_dist_max,
    // Find all the contacts in chain_id that are less than or equal to local_dist_max
    // that are not bonded or related by an angle.
 
+   // Regenerating replaces this chain's self restraints rather than adding a
+   // second copy; other chains keep theirs.
+   delete_self_restraints_for_chain(chain_id);
+
    int selHnd = atom_sel.mol->NewSelection(); // - check the deletion
 
    atom_sel.mol->SelectAtoms(selHnd, 0, chain_id.c_str(),
@@ -582,8 +586,8 @@ void
 molecule_class_info_t::generate_local_self_restraints(int selHnd, float local_dist_max,
 						      const coot::protein_geometry &geom) {
 
-   // clear what's already there - if anything
-   extra_restraints.bond_restraints.clear();
+   // Self restraints are Geman-McClure restraints, so bond restraints (from
+   // ProSMART or the user) are left in place.
 
    int nSelAtoms;
    mmdb::PPAtom SelAtom;
@@ -729,6 +733,29 @@ molecule_class_info_t::generate_local_self_restraints(float local_dist_max,
 
 
 
+
+unsigned int
+molecule_class_info_t::n_self_restraints_for_chain(const std::string &chain_id) const {
+
+   unsigned int n = 0;
+   for (const auto &r : extra_restraints.geman_mcclure_restraints)
+      if (r.atom_1.chain_id == chain_id || r.atom_2.chain_id == chain_id)
+         n++;
+   return n;
+}
+
+void
+molecule_class_info_t::delete_self_restraints_for_chain(const std::string &chain_id) {
+
+   auto &v = extra_restraints.geman_mcclure_restraints;
+   auto in_chain = [&chain_id](const coot::extra_restraints_t::extra_geman_mcclure_restraint_t &r) {
+      return r.atom_1.chain_id == chain_id || r.atom_2.chain_id == chain_id;
+   };
+   std::size_t n_before = v.size();
+   v.erase(std::remove_if(v.begin(), v.end(), in_chain), v.end());
+   if (v.size() != n_before)
+      update_extra_restraints_representation();
+}
 
 void
 molecule_class_info_t::clear_extra_restraints() {

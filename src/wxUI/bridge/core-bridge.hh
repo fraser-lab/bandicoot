@@ -877,6 +877,16 @@ void bandicoot_core_copy_ncs_residue_range(int imol, const std::string &master_c
                                            int first, int last);
 void bandicoot_core_copy_ncs_chain(int imol, const std::string &master_chain_id);
 
+// Extra Restraints: self restraints per chain (adding replaces the chain's
+// own), whether a model's extra restraints are drawn, and removing them all.
+unsigned int bandicoot_core_self_restraint_count(int imol, const std::string &chain_id);
+void bandicoot_core_add_self_restraints(int imol, const std::string &chain_id, float max_dist);
+void bandicoot_core_remove_self_restraints(int imol, const std::string &chain_id);
+unsigned int bandicoot_core_extra_restraint_count(int imol);
+bool bandicoot_core_extra_restraints_shown(int imol);
+void bandicoot_core_show_extra_restraints(int imol, bool on);
+void bandicoot_core_delete_all_extra_restraints(int imol);
+
 // Updating Maps: recalculate a difference map from a model and a map with
 // data attached, once or each time the model changes.
 std::vector<std::pair<int, std::string>> bandicoot_core_difference_maps();
