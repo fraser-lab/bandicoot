@@ -51,6 +51,7 @@ namespace coot {
    // is included by 36 files and deliberately does not. See the mmcif_doc
    // member below.
    struct mmcif_document_t;
+   namespace heterogeneity { struct hierarchy_t; }
 }
 
 enum {CONTOUR_UP, CONTOUR_DOWN};
@@ -447,6 +448,17 @@ class molecule_class_info_t {
    // gemmi-coords.cc, where the type is complete -- so it is fine here.
    std::shared_ptr<coot::mmcif_document_t> mmcif_doc;
    // public acces to this is below
+
+   // BANDICOOT: the model's heterogeneity scheme, read from its mmCIF and
+   // written back from here (never passed through from mmcif_doc). Null when
+   // the model has none, including when the file's scheme could not be used;
+   // het_hierarchy_problems then says why. Set on every read, undo included.
+   std::shared_ptr<coot::heterogeneity::hierarchy_t> het_hierarchy;
+   std::vector<std::string> het_hierarchy_problems;
+   void attach_heterogeneity_hierarchy(const coot::mmcif_document_t *doc,
+                                       const std::string &file_name);
+   // a backup has to keep the hierarchy, so it is mmCIF whenever there is one
+   bool backup_as_mmcif() const;
 
    void unalt_conf_residue_atoms(mmdb::Residue *residue_p);
 
@@ -3110,6 +3122,17 @@ public:        //                      public
    //! close or a re-read would be holding a document for a molecule that no
    //! longer exists. The header browser is the one consumer outside this class.
    const coot::mmcif_document_t *get_mmcif_document() const { return mmcif_doc.get(); }
+
+   //! The heterogeneity scheme, or null if the model has none.
+   const coot::heterogeneity::hierarchy_t *get_heterogeneity_hierarchy() const {
+      return het_hierarchy.get();
+   }
+   bool has_heterogeneity_hierarchy() const { return het_hierarchy != nullptr; }
+   //! Why the scheme of the file last read could not be used; empty if it
+   //! could, or if there was none.
+   const std::vector<std::string> &heterogeneity_hierarchy_problems() const {
+      return het_hierarchy_problems;
+   }
 
 
    // -------- simply print it (at the moment) --------------

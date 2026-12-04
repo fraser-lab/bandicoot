@@ -1096,8 +1096,9 @@ private:
          wxui::show_startup_state(this, default_path, contents);
       };
       v.question = [this](const std::string &q) { return wxui::confirm(this, wxString::FromUTF8(q), "Yes", "No"); };
-      v.ask = [this](const std::string &q, std::function<void(bool)> on_answer) {
-         wxui::ask(this, wxString::FromUTF8(q), on_answer);
+      v.ask = [this](const std::string &q, const std::string &yes, const std::string &no,
+                     std::function<void(bool)> on_answer) {
+         wxui::ask(this, wxString::FromUTF8(q), on_answer, wxString::FromUTF8(yes), wxString::FromUTF8(no));
       };
       v.choose_molecules = [this](const std::string &title, const std::string &header,
                                   const std::vector<std::pair<int, std::string>> &molecules) {

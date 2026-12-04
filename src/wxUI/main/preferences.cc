@@ -1241,7 +1241,18 @@ private:
       on_choose(correct, []() { bandicoot_core_set_nomenclature_errors(0); });
       on_choose(ignore, []() { bandicoot_core_set_nomenclature_errors(1); });
 
-      refreshers.push_back([size, slider, cross, console, prompt, correct, ignore]() mutable {
+      // what happens when a model's heterogeneity hierarchy cannot be used
+      wxStaticBoxSizer *het = panel(page, col, "Heterogeneity Errors");
+      wxWindow *hb = het->GetStaticBox();
+      wxRadioButton *het_prompt = new wxRadioButton(hb, wxID_ANY, "Prompt", wxDefaultPosition, wxDefaultSize,
+                                                    wxRB_GROUP);
+      wxRadioButton *het_without = new wxRadioButton(hb, wxID_ANY, "Load without hierarchy");
+      for (wxRadioButton *r : { het_prompt, het_without }) het->Add(r, 0, wxALL, 4);
+      on_choose(het_prompt, []() { bandicoot_core_set_heterogeneity_errors(0); });
+      on_choose(het_without, []() { bandicoot_core_set_heterogeneity_errors(1); });
+
+      refreshers.push_back([size, slider, cross, console, prompt, correct, ignore,
+                            het_prompt, het_without]() mutable {
          bandicoot_other_preferences o = bandicoot_core_other_preferences();
          size->ChangeValue(wxString::Format("%.2f", o.pointer_size));
          slider->set_value(o.clipping);
@@ -1250,6 +1261,8 @@ private:
          correct->SetValue(o.nomenclature_errors == 0);
          ignore->SetValue(o.nomenclature_errors == 1);
          prompt->SetValue(o.nomenclature_errors != 0 && o.nomenclature_errors != 1);
+         het_without->SetValue(o.heterogeneity_errors == 1);
+         het_prompt->SetValue(o.heterogeneity_errors != 1);
       });
       return { page, "User Interface" };
    }
@@ -1631,6 +1644,7 @@ private:
       bandicoot_core_set_label_on_recentre(o.label_on_recentre);
       bandicoot_core_set_clear_labels_on_double_click(o.clear_labels_on_double_click);
       bandicoot_core_set_nomenclature_errors(o.nomenclature_errors);
+      bandicoot_core_set_heterogeneity_errors(o.heterogeneity_errors);
       bandicoot_core_set_symmetry_label_colour_preference(o.symmetry_label_colour);
       refresh();
    }

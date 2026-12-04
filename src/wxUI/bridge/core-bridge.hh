@@ -596,6 +596,8 @@ struct bandicoot_other_preferences {
    // nomenclature errors in coordinates being read: 0 auto-correct, 1 ignore,
    // 2 prompt (the values of coot::nomenclature_error_handle_type)
    int nomenclature_errors = 2;
+   // a heterogeneity hierarchy that cannot be used: 0 ask, 1 load without it
+   int heterogeneity_errors = 0;
    bandicoot_rgb symmetry_label_colour;
 };
 bandicoot_other_preferences bandicoot_core_other_preferences();
@@ -624,6 +626,10 @@ void bandicoot_core_set_clipping(float clipping);
 void bandicoot_core_set_crosshairs(bool on);
 void bandicoot_core_set_clear_labels_on_double_click(bool on);
 void bandicoot_core_set_nomenclature_errors(int mode);
+void bandicoot_core_set_heterogeneity_errors(int mode);
+// Would saving with this request lose the model's heterogeneity hierarchy
+// (a PDB file cannot hold one)?
+bool bandicoot_core_save_coords_loses_hierarchy(const bandicoot_save_coords &request);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues
@@ -775,8 +781,10 @@ struct bandicoot_ui_view {
    std::function<void(const std::vector<std::string> &bonds)> multi_torsion;
    // a yes/no the core waits on (true for yes)
    std::function<bool(const std::string &question)> question;
-   // a yes/no the core does not wait on; the answer goes to on_answer
-   std::function<void(const std::string &question, std::function<void(bool yes)> on_answer)> ask;
+   // a yes/no the core does not wait on, with its button labels; the answer
+   // goes to on_answer
+   std::function<void(const std::string &question, const std::string &yes_label,
+                      const std::string &no_label, std::function<void(bool yes)> on_answer)> ask;
    // molecules to choose among (imol, label), all ticked at first, waiting
    // for the answer: the ticked ones, or none if cancelled
    std::function<std::vector<int>(const std::string &title, const std::string &header,

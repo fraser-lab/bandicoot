@@ -72,6 +72,7 @@
 #include "save-coords-options.hh"   // the toolkit-free Save Coordinates options
 
 #include "coot-utils/coot-coord-utils.hh"
+#include "coot-utils/heterogeneity-hierarchy.hh"
 #include "utils/coot-fasta.hh"
 
 #include "skeleton/BuildCas.h"
@@ -233,6 +234,8 @@ coot::save_symmetry_coords_with_options(const coot::save_coords_options_t &opts,
 	 if (graphics_info_t::molecules[imol].has_model()) { 
 	    mmdb::Manager *mol2 = new mmdb::Manager;
 	    mol2->Copy(graphics_info_t::molecules[imol].atom_sel.mol, mmdb::MMDBFCM_All);
+	    // a copy does not carry the heterogeneity ids
+	    coot::heterogeneity::copy_atom_ids(graphics_info_t::molecules[imol].atom_sel.mol, mol2);
 	    
 	    atom_selection_container_t asc = make_asc(mol2);
 	    mmdb::mat44 mat;
@@ -316,7 +319,8 @@ coot::save_symmetry_coords_with_options(const coot::save_coords_options_t &opts,
 						 opts.hydrogens,
 						 opts.aniso,
 						 opts.conect,
-						 graphics_info_t::molecules[imol].get_mmcif_document());
+						 graphics_info_t::molecules[imol].get_mmcif_document(),
+						 graphics_info_t::molecules[imol].get_heterogeneity_hierarchy());
 	    status = ierr;
 	    if (ierr) {
 	       // This used to say "WritePDBASCII" whichever branch had run.
