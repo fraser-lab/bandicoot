@@ -47,6 +47,7 @@
 
 #include "coot-utils/read-sm-cif.hh"
 #include "coot-utils/gemmi-write.hh"   // Bandicoot v0.2: the gemmi mmCIF write path
+#include "coot-utils/heterogeneity-hierarchy.hh"
 
 
 
@@ -123,7 +124,8 @@ write_atom_selection_file(atom_selection_container_t asc,
 			  bool write_hydrogens,     // optional arg
 			  bool write_aniso_records, // optional arg
 			  bool write_conect_records, // optional arg
-			  const coot::mmcif_document_t *mmcif_doc // optional arg
+			  const coot::mmcif_document_t *mmcif_doc, // optional arg
+			  const coot::heterogeneity::hierarchy_t *hierarchy // optional arg
 			  ) {
 
    int ierr = 0;
@@ -140,6 +142,7 @@ write_atom_selection_file(atom_selection_container_t asc,
    if (! write_hydrogens) {
       mmdb::Manager *n = new mmdb::Manager;
       n->Copy(mol, mmdb::MMDBFCM_All);
+      coot::heterogeneity::copy_atom_ids(mol, n);  // a copy does not carry them
       coot::delete_hydrogens_from_mol(n);
       if (mol_needs_deleting) delete mol;
       mol = n;
@@ -149,6 +152,7 @@ write_atom_selection_file(atom_selection_container_t asc,
    if (! write_aniso_records) {
       mmdb::Manager *n = new mmdb::Manager;
       n->Copy(mol, mmdb::MMDBFCM_All);
+      coot::heterogeneity::copy_atom_ids(mol, n);
       coot::delete_aniso_records_from_atoms(n);
       if (mol_needs_deleting) delete mol;
       mol = n;
@@ -191,7 +195,7 @@ write_atom_selection_file(atom_selection_container_t asc,
       // The gemmi message goes to stdout rather than being plumbed upwards:
       // the dialog says the save failed, the terminal says why.
       std::string gemmi_message;
-      if (coot::write_coords_with_gemmi(mol, filename, mmcif_doc, &gemmi_message)) {
+      if (coot::write_coords_with_gemmi(mol, filename, mmcif_doc, hierarchy, &gemmi_message)) {
          ierr = 0;
       } else {
          // Not "no file was written": the writer can fail after opening the
@@ -210,6 +214,10 @@ write_atom_selection_file(atom_selection_container_t asc,
       // write_hydrogens and write_aniso_records are handled above, before the
       // format branch, so that mmCIF honours them too. write_conect_records is
       // PDB-only: CONECT has no mmCIF equivalent.
+
+      if (hierarchy && ! hierarchy->empty())
+         std::cout << "WARNING:: " << filename << " is written in PDB format, which cannot hold "
+                   << "the heterogeneity hierarchy: it is not in the file" << std::endl;
       if (! write_conect_records) {
 	 mmdb::Manager *n = new mmdb::Manager;
 	 n->Copy(mol, mmdb::MMDBFCM_All);

@@ -16,6 +16,7 @@
 #include "gemmi-coords.hh"
 #include "mmcif-document.hh"   // coot::mmcif_document_t (the only gemmi-aware header)
 #include "gemmi-header.hh"     // pdb_header_records_from_mmcif (adjustment 9)
+#include "heterogeneity-hierarchy.hh"
 
 #include <gemmi/mmread.hpp>    // read_structure, BasicInput
 #include <gemmi/mmdb.hpp>      // copy_to_mmdb
@@ -513,6 +514,12 @@ coot::read_coords_with_gemmi(const std::string &file_name, std::string *message,
       mol = new mmdb::Manager;
       gemmi::copy_to_mmdb(st, mol);
 
+      // (11) The per-atom heterogeneity id goes onto the atoms themselves.
+      // Here, because each atom's serial number is still its _atom_site.id,
+      // which is what joins it to its row.
+      if (! saved_doc.blocks.empty())
+         coot::heterogeneity::read_atom_ids(saved_doc.blocks[0], mol);
+
       // (5) see the note above normalise_link_atom_names(). Must run AFTER
       // copy_to_mmdb, since it reconciles the LINK records against the atoms
       // that call has just created.
@@ -649,8 +656,9 @@ coot::read_coords_with_gemmi(const std::string &file_name, std::string *message,
 
          // Harvest any NON-STANDARD _atom_site column before the category is
          // stripped. gemmi regenerates _atom_site from the model on write and
-         // emits only the columns it models, so an extension column -- most
-         // importantly pdbx_heterogeneity_id -- would simply vanish.
+         // emits only the columns it models, so an extension column would
+         // simply vanish. (The heterogeneity id is the exception: it is held
+         // on the atoms, see (11).)
          //
          // Deliberately keyed off a list of what gemmi DOES write, so anything
          // unrecognised is carried rather than requiring code per column. Over-
@@ -680,6 +688,8 @@ coot::read_coords_with_gemmi(const std::string &file_name, std::string *message,
                      std::string tag = loop.tags[col];
                      std::string short_name = tag.substr(tag.find('.') + 1);
                      if (gemmi_writes.count(short_name)) continue;
+                     // held on the atoms instead, see (11)
+                     if (coot::heterogeneity::is_atom_column(short_name)) continue;
                      std::map<std::string, std::string> &dest =
                         extra_columns[short_name];
                      for (size_t r = 0; r < loop.length(); r++) {

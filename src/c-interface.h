@@ -3864,6 +3864,16 @@ int fix_nomenclature_errors(int imol);
   default is "prompt" */
 void set_nomenclature_errors_on_read(const char *mode);
 
+/*! \brief Bandicoot: what to do when a model's heterogeneity hierarchy
+  cannot be used.
+
+  mode should be "prompt" (ask whether to load the model without it or cancel
+  the load) or "load-without" (load it without, and say so).  The default is
+  "prompt". */
+void set_heterogeneity_errors_on_read(const char *mode);
+/*! \brief Bandicoot: 0 prompt, 1 load without the hierarchy */
+int get_heterogeneity_errors_on_read();
+
 /*! \brief show the ligand-restraint warning dialogs on reading coordinates?
 
   These fire per coordinate load: components with no restraints, a component id

@@ -94,6 +94,10 @@
 // state, and the state each session starts with
 #define PREFERENCES_HYDROGENS_GLOBAL              61
 #define PREFERENCES_HYDROGENS_GLOBAL_STATE        62
+// BANDICOOT: "Heterogeneity Errors" (Preferences > Others > User Interface):
+// what happens when a model's heterogeneity hierarchy cannot be used. 0 ask,
+// 1 load without it.
+#define PREFERENCES_HETEROGENEITY_ERRORS          63
 
 #define MODEL_TOOLBAR                              0
 #define MAIN_TOOLBAR                               1
