@@ -375,6 +375,13 @@ graphics_info_t::save_preference_file(const std::string &filename, short int il)
        }
        break;
 
+     // BANDICOOT: "Heterogeneity Errors", written as the mode the command takes
+     case PREFERENCES_HETEROGENEITY_ERRORS:
+       commands.push_back(g.state_command("set-heterogeneity-errors-on-read",
+					  std::string(g.preferences_internal[i].ivalue1 == 1
+						      ? "\"load-without\"" : "\"prompt\""), il));
+       break;
+
      case PREFERENCES_LOAD_SAVED_STATE:
        commands.push_back(state_command("set-run-state-file-status",
 					g.preferences_internal[i].ivalue1, il));
@@ -812,6 +819,11 @@ graphics_info_t::make_preferences_internal() {
   // BANDICOOT: "Nomenclature Errors"
   p.preference_type = PREFERENCES_NOMENCLATURE_ERRORS;
   p.ivalue1 = graphics_info_t::nomenclature_errors_mode;
+  ret.push_back(p);
+
+  // BANDICOOT: "Heterogeneity Errors"
+  p.preference_type = PREFERENCES_HETEROGENEITY_ERRORS;
+  p.ivalue1 = graphics_info_t::heterogeneity_errors_mode;
   ret.push_back(p);
 
   p.preference_type = PREFERENCES_LOAD_SAVED_STATE;

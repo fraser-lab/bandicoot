@@ -11,6 +11,7 @@
 #include "gemmi-write.hh"
 #include "mmcif-document.hh"
 #include "gemmi-header.hh"   // the PDB-header -> mmCIF carry-over
+#include "heterogeneity-hierarchy.hh"
 
 #include <gemmi/mmdb.hpp>       // copy_from_mmdb
 #include <gemmi/to_mmcif.hpp>   // update_mmcif_block, make_mmcif_document
@@ -229,8 +230,9 @@ static void augment_atom_type(const gemmi::Structure &st, gemmi::cif::Block &blo
 // Put back any non-standard _atom_site column harvested at read time.
 //
 // update_mmcif_block() rebuilds _atom_site from the model, so it emits only the
-// columns gemmi models -- pdbx_heterogeneity_id and anything else the file
-// carried is gone. Re-add each stored column, filling it by matching each
+// columns gemmi models -- anything else the file carried is gone. (The
+// heterogeneity id is not one of these: it is written from the atoms, see
+// write_heterogeneity().) Re-add each stored column, filling it by matching each
 // regenerated row back to its atom.
 //
 // An atom with no stored value gets "." -- which is the same drop-on-edit
@@ -290,6 +292,22 @@ static void restore_atom_extra_columns(const coot::mmcif_document_t *doc,
       std::cout << "INFO:: restored _atom_site." << col->first << " for "
                 << n_found << " of " << nrows << " atoms" << std::endl;
    }
+}
+
+
+// The heterogeneity scheme comes from the molecule, not from the retained
+// document: the categories the document holds are replaced, or removed when
+// the molecule has no scheme.
+//
+// A failure to match the regenerated rows to atoms fails the write. Writing
+// the scheme without its per-atom column would produce a file that looks
+// complete and is not.
+static bool write_heterogeneity(mmdb::Manager *mol,
+                                const coot::heterogeneity::hierarchy_t *hierarchy,
+                                gemmi::cif::Block &block, std::string *message) {
+   coot::heterogeneity::write_hierarchy(hierarchy, block);
+   if (! hierarchy || hierarchy->empty()) return true;
+   return coot::heterogeneity::write_atom_ids(mol, block, message);
 }
 
 
@@ -508,6 +526,7 @@ bool
 coot::write_coords_with_gemmi(mmdb::Manager *mol,
                               const std::string &file_name,
                               const coot::mmcif_document_t *doc,
+                              const coot::heterogeneity::hierarchy_t *hierarchy,
                               std::string *message) {
 
    if (! mol) {
@@ -713,6 +732,8 @@ coot::write_coords_with_gemmi(mmdb::Manager *mol,
          gemmi::update_mmcif_block(st, block, groups);
          augment_atom_type(st, block);
          restore_atom_extra_columns(doc, block);
+         if (! write_heterogeneity(mol, hierarchy, block, message))
+            return false;
          restore_anisotrop_columns(doc, block);
          {  // _struct_mon_prot_cis: gemmi omits the auth_ residue names, which
             // for a residue are the same string as the label_ ones.
@@ -754,8 +775,11 @@ coot::write_coords_with_gemmi(mmdb::Manager *mol,
          // ... then the categories gemmi has no model for: it has no author
          // field and no citation field anywhere in Metadata, and nowhere to
          // put free REMARK text.
-         if (! out.blocks.empty())
+         if (! out.blocks.empty()) {
             coot::add_pdb_header_categories(mol, out.blocks[0]);
+            if (! write_heterogeneity(mol, hierarchy, out.blocks[0], message))
+               return false;
+         }
 
          if (! write_doc(out, file_name, message))
             return false;

@@ -690,6 +690,14 @@ bool bandicoot_core_save_coords(const bandicoot_save_coords &request, const std:
    return opts.execute(file_name) == 0;
 }
 
+bool bandicoot_core_save_coords_loses_hierarchy(const bandicoot_save_coords &request) {
+   if (! is_valid_model_molecule(request.imol)) return false;
+   if (! graphics_info_t::molecules[request.imol].has_heterogeneity_hierarchy()) return false;
+   const auto entries = coot::save_coords_options_t::menu_entries(request.symmetry);
+   if (request.format < 0 || request.format >= int(entries.size())) return false;
+   return entries[request.format].first == coot::coord_file_format_t::PDB;
+}
+
 static bandicoot_save_view save_view;
 
 void bandicoot_core_set_save_view(const bandicoot_save_view &view) {
@@ -1736,6 +1744,7 @@ bandicoot_other_preferences bandicoot_core_other_preferences() {
    p.label_on_recentre = graphics_info_t::label_atom_on_recentre_flag != 0;
    p.clear_labels_on_double_click = graphics_info_t::clear_labels_on_double_click_flag != 0;
    p.nomenclature_errors = graphics_info_t::nomenclature_errors_mode;
+   p.heterogeneity_errors = graphics_info_t::heterogeneity_errors_mode;
    p.symmetry_label_colour.r = graphics_info_t::symmetry_label_colour.red;
    p.symmetry_label_colour.g = graphics_info_t::symmetry_label_colour.green;
    p.symmetry_label_colour.b = graphics_info_t::symmetry_label_colour.blue;
@@ -1777,6 +1786,7 @@ bandicoot_other_preferences bandicoot_core_other_preference_defaults() {
    d.label_on_recentre = default_int(PREFERENCES_LABEL_ON_RECENTRE, 1) != 0;
    d.clear_labels_on_double_click = default_int(PREFERENCES_CLEAR_LABELS_DOUBLE_CLICK, 1) != 0;
    d.nomenclature_errors = default_int(PREFERENCES_NOMENCLATURE_ERRORS, coot::PROMPT);
+   d.heterogeneity_errors = default_int(PREFERENCES_HETEROGENEITY_ERRORS, 0);
    const coot::preference_info_t *sc = preference_default(PREFERENCES_SYMM_LABEL_COLOUR);
    if (sc) {
       d.symmetry_label_colour.r = sc->fvalue1;
@@ -1812,6 +1822,11 @@ void bandicoot_core_set_nomenclature_errors(int mode) {
    if (mode == coot::IGNORE) name = "ignore";
    preferences_internal_change_value_int(PREFERENCES_NOMENCLATURE_ERRORS, mode);
    set_nomenclature_errors_on_read(name);
+}
+
+void bandicoot_core_set_heterogeneity_errors(int mode) {
+   preferences_internal_change_value_int(PREFERENCES_HETEROGENEITY_ERRORS, mode == 1 ? 1 : 0);
+   set_heterogeneity_errors_on_read(mode == 1 ? "load-without" : "prompt");
 }
 
 void bandicoot_core_set_clear_labels_on_double_click(bool on) {
@@ -2174,7 +2189,14 @@ bool bandicoot_wx_validation_report(const std::string &title, const std::string 
 
 bool bandicoot_wx_ask(const std::string &text, std::function<void(bool yes)> on_answer) {
    if (! ui_view.ask) return false;
-   ui_view.ask(text, on_answer);
+   ui_view.ask(text, "Yes", "No", on_answer);
+   return true;
+}
+
+bool bandicoot_wx_ask(const std::string &text, const std::string &yes_label,
+                      const std::string &no_label, std::function<void(bool yes)> on_answer) {
+   if (! ui_view.ask) return false;
+   ui_view.ask(text, yes_label, no_label, on_answer);
    return true;
 }
 

@@ -82,6 +82,7 @@
 #include "globjects.h" // for set_bond_colour(), r_50
 
 #include "coot-utils/coot-coord-utils.hh"
+#include "coot-utils/heterogeneity-hierarchy.hh"
 #include "utils/coot-utils.hh"
 
 #include <GL/glut.h> // needed (only?) for wirecube
@@ -178,10 +179,19 @@ molecule_class_info_t::handle_read_draw_molecule(int imol_no_in,
    // reallocates Managers, so a recycled address could attribute one
    // molecule's document to another, and that failure mode is silent data
    // corruption rather than a crash.
+   //
+   // The document this read produced, if any, is also what the heterogeneity
+   // hierarchy is taken from: a document left over from an earlier read must
+   // not supply one.
+   std::shared_ptr<coot::mmcif_document_t> read_doc;
    atom_sel = get_atom_selection(filename, allow_duplseqnum, verbose, convert_to_v2_atom_names_flag,
-                                 &mmcif_doc);
+                                 &read_doc);
+   if (read_doc)
+      mmcif_doc = read_doc;
 
    if (atom_sel.read_success == 1) {
+
+      attach_heterogeneity_hierarchy(read_doc.get(), filename);
 
       // update the geometry as needed
       geom_p->read_extra_dictionaries_for_molecule(atom_sel.mol, imol_no,
@@ -6935,7 +6945,8 @@ molecule_class_info_t::save_coordinates(const std::string filename,
       // synthesises one.
       ierr = write_atom_selection_file(atom_sel, filename, write_as_cif, bz,
                                        save_hydrogens, save_aniso_records,
-                                       save_conect_records, mmcif_doc.get());
+                                       save_conect_records, mmcif_doc.get(),
+                                       het_hierarchy.get());
    }
 
    if (ierr) {
@@ -7260,7 +7271,7 @@ molecule_class_info_t::write_coordinates_for_state(const std::string &file_name,
       return r.first == 1;
    }
    int istat = write_atom_selection_file(atom_sel, file_name, as_cif, mmdb::io::GZM_NONE,
-                                         1, 1, 0, mmcif_doc.get());
+                                         1, 1, 0, mmcif_doc.get(), het_hierarchy.get());
    return istat == 0;
 }
 
@@ -7307,7 +7318,7 @@ molecule_class_info_t::get_save_molecule_filename(const std::string &dir) {
    std::string t_name_5 = t_name_4 + "_modification_" + index_string;
 
    std::string extension = ".pdb";
-   if (coot::is_mmcif_filename(name_))
+   if (backup_as_mmcif())
       extension = ".cif";
    if (is_from_shelx_ins_flag)
       extension = ".res";
@@ -7404,16 +7415,14 @@ molecule_class_info_t::make_backup() { // changes history details
             //
             int istat;
             if (! is_from_shelx_ins_flag) {
-               bool write_as_cif = false;
-               if (coot::is_mmcif_filename(name_))
-                  write_as_cif = true;
+               bool write_as_cif = backup_as_mmcif();
 
                // BANDICOOT v0.2 (Phase 3): the backup goes through the same
                // preserving writer. This matters more than the save path does:
                // Undo re-reads the backup, so anything the backup drops is
                // lost from the live session, not just from a file on disk.
                istat = write_atom_selection_file(atom_sel, backup_file_name, write_as_cif, gz,
-                                                 1, 1, 0, mmcif_doc.get());
+                                                 1, 1, 0, mmcif_doc.get(), het_hierarchy.get());
 
                // write_atom_selection_file() returns 0 on success, non-zero on
                // failure (mmdb::Error_CantOpenFile is 15).
@@ -7513,6 +7522,15 @@ molecule_class_info_t::restore_from_backup(int history_offset,
          save_state_command_strings_ = save_save_state;
          imol_no = save_imol;
          name_ = save_name;
+
+         // Bandicoot writes the hierarchy into every backup, so one that
+         // cannot be used was altered after it was written. The model is
+         // restored without it (the reasons are on stdout).
+         if (! het_hierarchy_problems.empty()) {
+            graphics_info_t g;
+            g.info_dialog_and_text("Undo: the heterogeneity hierarchy of molecule "
+                                   + std::to_string(imol_no) + " could not be restored");
+         }
       }
    } else {
       std::cout << "not restoring from backup because "
@@ -8068,6 +8086,32 @@ molecule_class_info_t::store_refmac_phase_params(const std::string &phi,
 }
 
 
+void
+molecule_class_info_t::attach_heterogeneity_hierarchy(const coot::mmcif_document_t *doc,
+                                                      const std::string &file_name) {
+
+   het_hierarchy.reset();
+   het_hierarchy_problems.clear();
+   coot::heterogeneity::hierarchy_t h =
+      coot::heterogeneity::hierarchy_for_model(doc, atom_sel.mol, &het_hierarchy_problems);
+   if (! het_hierarchy_problems.empty()) {
+      std::cout << "WARNING:: the heterogeneity hierarchy of " << file_name
+                << " cannot be used; the model is loaded without it:" << std::endl;
+      for (const std::string &p : het_hierarchy_problems)
+         std::cout << "WARNING::    " << p << std::endl;
+   } else if (! h.empty()) {
+      std::cout << "INFO:: heterogeneity hierarchy read: " << h.nodes.size() << " nodes, "
+                << h.rules.size() << " coexistence rules" << std::endl;
+      het_hierarchy = std::make_shared<coot::heterogeneity::hierarchy_t>(h);
+   }
+}
+
+bool
+molecule_class_info_t::backup_as_mmcif() const {
+   return coot::is_mmcif_filename(name_) || het_hierarchy != nullptr;
+}
+
+
 // return 0 on success
 //
 int
@@ -8081,6 +8125,9 @@ molecule_class_info_t::write_pdb_file(const std::string &filename) {
       } else {
          mmdb::byte bz = mmdb::io::GZM_NONE;
          // err = write_atom_selection_file(atom_sel, filename, bz);
+         if (het_hierarchy)
+            std::cout << "WARNING:: " << filename << " is written in PDB format, which cannot "
+                      << "hold the heterogeneity hierarchy: it is not in the file" << std::endl;
          err = coot::write_coords_pdb(atom_sel.mol, filename);
       }
    }
@@ -8109,7 +8156,8 @@ molecule_class_info_t::write_cif_file(const std::string &filename) {
       // the move: write_atom_selection_file() calls it too, on entry.
       err = write_atom_selection_file(atom_sel, filename, true /* as mmCIF */, bz,
                                       1 /* hydrogens */, 1 /* aniso */,
-                                      0 /* conect: PDB-only */, mmcif_doc.get());
+                                      0 /* conect: PDB-only */, mmcif_doc.get(),
+                                      het_hierarchy.get());
    }
    return err;
 }

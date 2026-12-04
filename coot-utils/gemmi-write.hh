@@ -35,6 +35,7 @@ namespace coot {
    // Forward declaration only -- see mmcif-document.hh, the one gemmi-aware
    // header.
    struct mmcif_document_t;
+   namespace heterogeneity { struct hierarchy_t; }
 
    //! Write \a mol to \a file_name as mmCIF, through gemmi.
    //
@@ -74,9 +75,15 @@ namespace coot {
    //! makes "a write mutated another molecule's retained document" a compile
    //! error rather than something to be careful about -- which matters now that
    //! saving a symmetry mate deliberately passes its PARENT's document.
+   //!
+   //! \param hierarchy the molecule's heterogeneity scheme, or nullptr if it
+   //!        has none. It is written from here, never passed through from
+   //!        \a doc: with nullptr the file has no hierarchy, whatever \a doc
+   //!        held.
    bool write_coords_with_gemmi(mmdb::Manager *mol,
                                 const std::string &file_name,
                                 const mmcif_document_t *doc,
+                                const heterogeneity::hierarchy_t *hierarchy,
                                 std::string *message = nullptr);
 }
 

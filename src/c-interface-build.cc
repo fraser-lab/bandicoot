@@ -3983,6 +3983,22 @@ void set_nomenclature_errors_on_read(const char *mode) {
 
 }
 
+void set_heterogeneity_errors_on_read(const char *mode) {
+
+   std::string m(mode ? mode : "");
+   if (m == "prompt")
+      graphics_info_t::heterogeneity_errors_mode = 0;
+   else if (m == "load-without")
+      graphics_info_t::heterogeneity_errors_mode = 1;
+   else
+      std::cout << "WARNING:: set_heterogeneity_errors_on_read: unknown mode \"" << m
+                << "\" (use \"prompt\" or \"load-without\")" << std::endl;
+}
+
+int get_heterogeneity_errors_on_read() {
+   return graphics_info_t::heterogeneity_errors_mode;
+}
+
 void set_show_ligand_restraint_warnings(int state) {
    graphics_info_t::show_ligand_restraint_warnings_flag = state ? 1 : 0;
 }

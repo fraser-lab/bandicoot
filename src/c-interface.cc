@@ -157,6 +157,10 @@ int bandicoot_wx_timeout_add(int interval_ms, std::function<bool()> callback);
 void bandicoot_wx_session_recording_changed(bool on);
 // A yes/no it waits on: 1 yes, 0 no, -1 if there is no window to ask in.
 int bandicoot_wx_question(const std::string &text);
+// A yes/no it does not wait on, with its own button labels; false if there
+// is no window to ask in. Closing the window answers no.
+bool bandicoot_wx_ask(const std::string &text, const std::string &yes_label,
+                      const std::string &no_label, std::function<void(bool yes)> on_answer);
 // The startup choice of state to recover; false if there is no window to ask in.
 bool bandicoot_wx_startup_state(const std::string &default_path);
 // Where Save Coordinates opens next.
@@ -825,6 +829,31 @@ void set_convert_to_v2_atom_names(short int state) {
 
 
 
+// The model was loaded without its heterogeneity hierarchy, which could not
+// be used (the reasons are on stdout). Asked after the read, as nomenclature
+// errors are: keep the model without it, or cancel the load.
+static void unusable_heterogeneity_hierarchy(int imol, const std::string &file_name) {
+
+   std::string fn = coot::util::file_name_non_directory(file_name);
+#ifdef BANDICOOT_UI_WX
+   if (graphics_info_t::use_graphics_interface_flag &&
+       graphics_info_t::heterogeneity_errors_mode == 0) {
+      std::string q = "The heterogeneity hierarchy in " + fn + " cannot be used.";
+      bandicoot_wx_timeout_add(1, [imol, q]() {
+         if (is_valid_model_molecule(imol))
+            bandicoot_wx_ask(q, "Load Without Hierarchy", "Cancel", [imol](bool load) {
+               if (! load && is_valid_model_molecule(imol)) close_molecule(imol);
+            });
+         return false;
+      });
+      return;
+   }
+#endif
+   graphics_info_t g;
+   g.add_status_bar_text("Molecule " + std::to_string(imol) + " loaded without the heterogeneity hierarchy in "
+                         + fn + ", which cannot be used");
+}
+
 int handle_read_draw_molecule_with_recentre(const char *filename,
 					    int recentre_on_read_pdb_flag) {
 
@@ -1086,6 +1115,11 @@ int handle_read_draw_molecule_with_recentre(const char *filename,
 	 if (graphics_info_t::nomenclature_errors_mode == coot::AUTO_CORRECT) {
 	    fix_nomenclature_errors(imol);
 	 }
+
+	 // BANDICOOT: a heterogeneity hierarchy that cannot be used is not
+	 // attached, so the model is already loaded without it.
+	 if (! g.molecules[imol].heterogeneity_hierarchy_problems().empty())
+	    unusable_heterogeneity_hierarchy(imol, f);
 	 
 	 
 

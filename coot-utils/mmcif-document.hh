@@ -114,10 +114,10 @@ namespace coot {
 
       //! Non-standard _atom_site columns, carried across the mmdb round trip.
       //
-      //! Keyed: column short name (e.g. "pdbx_heterogeneity_id") -> atom key
+      //! Keyed: column short name -> atom key
       //! (atom_extra_key()) -> value.
       //!
-      //! WHY THIS IS GENERAL rather than a pdbx_heterogeneity_id special case:
+      //! WHY THIS IS GENERAL rather than a per-column special case:
       //! _atom_site is regenerated from the model on write, so gemmi emits the
       //! columns IT knows about and any extension column simply disappears.
       //! That is TRAPS.md E1 -- "whole categories come along for free,
@@ -126,10 +126,9 @@ namespace coot {
       //! writing code for it, which is the same property that makes the
       //! retained document worth having.
       //!
-      //! pdbx_heterogeneity_id is the one that matters today: it is the
-      //! per-atom half of the encoding this whole project exists to support,
-      //! and the write-side gate caught it being dropped on all four
-      //! *_hierarchy.cif files.
+      //! pdbx_heterogeneity_id is NOT carried here: it is held on the atoms
+      //! (see heterogeneity-hierarchy.hh), so that it follows an atom through
+      //! an edit instead of being keyed to the atom's name.
       std::map<std::string, std::map<std::string, std::string> > atom_extra_columns;
 
       //! Key for atom_extra_columns: an atom's author identity.

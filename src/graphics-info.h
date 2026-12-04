@@ -3960,6 +3960,9 @@ string   static std::string sessionid;
    // what shall we do with nomenclature errors on reading pdb files?
    //
    static coot::nomenclature_error_handle_type nomenclature_errors_mode;
+   // BANDICOOT: a heterogeneity hierarchy that cannot be used: 0 ask whether
+   // to load without it or cancel, 1 load without it
+   static int heterogeneity_errors_mode;
 
    // BANDICOOT v0.2: show the on-load ligand-restraint dialogs, or not.
    //
