@@ -87,6 +87,7 @@ require "Raleigh GTK theme (gtkrc)"                has_file "$I/share/themes/Ral
 require "fontconfig configuration"                 has_file "$I/etc/fonts/fonts.conf"
 require "fontconfig rules (conf.d)"                has_glob "$I/etc/fonts/conf.d/*.conf"
 require "libthai dictionary"                       has_file "$I/share/libthai/thbrk.tri"
+require "OpenSSL configuration"                    has_file "$I/etc/ssl/openssl.cnf"
 require "fonts"                                    has_glob "$I/share/coot/fonts/*"
 
 # --- bundled external tools (Local Probe Dots) -----------------------------

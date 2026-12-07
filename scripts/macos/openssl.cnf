@@ -1,0 +1,6 @@
+# OpenSSL configuration for the bundled libcrypto.
+#
+# The bundled OpenSSL was built in a package manager's prefix and reads its
+# configuration from there unless OPENSSL_CONF says otherwise. The launcher
+# points OPENSSL_CONF at this file so it never looks outside the install.
+# OpenSSL's built-in defaults apply; nothing is configured here.

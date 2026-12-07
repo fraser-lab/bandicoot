@@ -826,6 +826,11 @@ else
     echo "       generic font families (sans, serif, monospace) will resolve arbitrarily." >&2
 fi
 
+# OpenSSL configuration. The launcher sets OPENSSL_CONF to it, so the bundled
+# libcrypto reads this file instead of the one in its build prefix.
+mkdir -p "${PREFIX}/etc/ssl"
+cp -f "${REPO_ROOT}/scripts/macos/openssl.cnf" "${PREFIX}/etc/ssl/openssl.cnf"
+
 # Hard gate: refinement is dead without the monomer dictionaries -- fail the
 # build rather than ship an install that can't refine.
 if [ -z "$(find "${PREFIX}/share/coot/lib/data/monomers" -name '*.cif' -print -quit 2>/dev/null)" ]; then
