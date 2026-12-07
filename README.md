@@ -90,12 +90,12 @@ These are enumerated in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 ## Credits
 
 Bandicoot builds on the work of Paul Emsley, Bernhard Lohkamp, Kevin
-Cowtan, and the many other contributors to Coot. The macOS-native
-patches were developed by Art Lyubimov for use within the Fraser Lab at
-UCSF.
+Cowtan, and the many other contributors to Coot. It was developed by 
+Art Lyubimov using Claude Code, with additional features developed by 
+Galen Correy (Fraser Lab at UCSF).
 
 For the upstream Coot README, see [README.coot.md](README.coot.md).
 
 ## Funding
 
-This work was supported by Radial (ROR: https://ror.org/050rbg919) as part of the DiffUSE project.
+This work was supported by Radial (ROR: https://ror.org/050rbg919) as part of the PRISM project.

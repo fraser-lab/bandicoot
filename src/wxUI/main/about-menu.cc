@@ -315,7 +315,8 @@ const char *written_by =
    "   William Scott\n"
    "\n"
    "Bandicoot fork\n"
-   "   Art Lyubimov\n";
+   "   Art Lyubimov\n"
+   "   Galen Correy\n";
 
 const char *documented_by = "Paul Emsley\n";
 
@@ -326,8 +327,8 @@ const char *translated_by =
    "have a Spanish Coot because of Miguel's work.\n";
 
 const char *artwork_by =
-   "John O'Neill took the bandicoot photo for the splash screen "
-   "(https://commons.wikimedia.org/w/index.php?curid=41268880)\n"
+   "David Sinott took the bandicoot photo for the splash screen "
+   "(https://www.inaturalist.org/people/tmyknckr)\n"
    "\n"
    "\"radacina\" make the \"edit restraints\" icon.\n"
    "\n"
@@ -345,7 +346,7 @@ const char *copyright_text =
    "Copyright 2007, 2008, 2009, 2010, 2011, 2012 by The University of Oxford\n"
    "Copyright 2001, 2007 by Paul Emsley";
 
-const char *coot_website = "http://www2.mrc-lmb.cam.ac.uk/Personal/pemsley/coot";
+const char *bandicoot_website = "https://fraserlab.com/bandicoot";
 
 wxDialog *credits_shown = nullptr;
 
@@ -598,7 +599,7 @@ void about(wxWindow *parent) {
    copyright->SetFont(copyright->GetFont().Smaller());
    col->Add(copyright, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT | wxTOP, 12);
 
-   wxHyperlinkCtrl *link = new wxHyperlinkCtrl(d, wxID_ANY, "Coot Website", coot_website);
+   wxHyperlinkCtrl *link = new wxHyperlinkCtrl(d, wxID_ANY, "Bandicoot Website", bandicoot_website);
    col->Add(link, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 8);
 
    BevelButton *credits_button = icon_button(d, "Credits", "stock-menu-about.png");
