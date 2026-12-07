@@ -75,26 +75,106 @@ void bandicoot_core_gl_init() {
       init(graphics_info_t::glarea);
 }
 
-void bandicoot_core_gl_resize(int surface_width, int surface_height,
-                              int window_width, int window_height) {
+// the last surface size given, in points
+static int surface_width_now  = 0;
+static int surface_height_now = 0;
+
+static bool side_by_side_now() {
+   return graphics_info_t::display_mode_use_secondary_p();
+}
+
+// In side-by-side stereo the core is given one half of the surface: its
+// handlers and projection then work as in mono, and draw() puts the two
+// images in the two halves.
+static void apply_surface_layout() {
 
    GtkWidget *glarea = graphics_info_t::glarea;
    if (! glarea) return;
+   if (surface_width_now <= 0 || surface_height_now <= 0) return;
 
    GtkAllocation allocation;
    allocation.x = 0;
    allocation.y = 0;
-   allocation.width  = surface_width;
-   allocation.height = surface_height;
+   allocation.width  = side_by_side_now() ? surface_width_now / 2 : surface_width_now;
+   allocation.height = surface_height_now;
    gtk_widget_size_allocate(glarea, &allocation);
 
-   if (graphics_info_t::make_current_gl_context(glarea)) {
-      // the viewport is in backing-store pixels, the allocation in points
-      double s = bandicoot_wx_surface_backing_scale();
-      glViewport(0, 0, int(surface_width * s), int(surface_height * s));
-   }
+   // the viewport is in backing-store pixels, the allocation in points
+   double s = bandicoot_wx_surface_backing_scale();
+   bandicoot_wx_surface_set_viewport(0, 0, int(allocation.width * s), int(surface_height_now * s));
+}
+
+void bandicoot_core_gl_resize(int surface_width, int surface_height,
+                              int window_width, int window_height) {
+
+   if (! graphics_info_t::glarea) return;
+   surface_width_now  = surface_width;
+   surface_height_now = surface_height;
+   apply_surface_layout();
    graphics_info_t::graphics_x_size = window_width;
    graphics_info_t::graphics_y_size = window_height;
+}
+
+int bandicoot_core_stereo_mode() {
+   return graphics_info_t::display_mode;
+}
+
+void bandicoot_core_set_stereo_mode(int mode) {
+   switch (mode) {
+   case coot::SIDE_BY_SIDE_STEREO:          side_by_side_stereo_mode(0); break;
+   case coot::SIDE_BY_SIDE_STEREO_WALL_EYE: side_by_side_stereo_mode(1); break;
+   case coot::ZALMAN_STEREO:                zalman_stereo_mode();         break;
+   default:                                 mono_mode();                  break;
+   }
+}
+
+float bandicoot_core_stereo_separation() {
+   return std::fabs(graphics_info_t::hardware_stereo_angle_factor);
+}
+
+void bandicoot_core_set_stereo_separation(float separation) {
+   // keep the sign: a script may have reversed the eyes through it
+   float sign = (graphics_info_t::hardware_stereo_angle_factor < 0) ? -1.0f : 1.0f;
+   set_hardware_stereo_angle_factor(sign * separation);
+}
+
+bool bandicoot_core_stereo_swap_eyes() {
+   return stereo_swap_eyes_state();
+}
+
+void bandicoot_core_set_stereo_swap_eyes(bool state) {
+   set_stereo_swap_eyes(state);
+   graphics_draw();
+}
+
+bool bandicoot_core_stereo_needs_screen_position() {
+   return graphics_info_t::display_mode == coot::ZALMAN_STEREO;
+}
+
+void bandicoot_core_set_surface_screen_row(int top_row) {
+   // GL counts rows from the surface's bottom
+   int w = 0, h = 0;
+   bandicoot_wx_surface_pixel_size(&w, &h);
+   set_zalman_even_row_parity((top_row + h - 1) & 1);
+}
+
+void bandicoot_core_stereo_layout_changed() {
+   apply_surface_layout();
+   bandicoot_wx_surface_redraw();
+}
+
+// Side-by-side: the core sees one half, so the pointer is given relative to
+// the half it is over, and picking is set up for that half's image. A drag
+// keeps the half it started in.
+static int side_by_side_drag_half = 0;
+
+static double side_by_side_pointer(double x, int half_held) {
+   if (! side_by_side_now()) return x;
+   double half_width = surface_width_now / 2;
+   int half = half_held;
+   if (half == 0) half = (x >= half_width) ? 2 : 1;
+   stereo_set_pick_view(half);
+   return (half == 2) ? x - half_width : x;
 }
 
 void bandicoot_core_gl_draw() {
@@ -132,6 +212,12 @@ void bandicoot_core_button_press(int button, int click_count,
    GtkWidget *glarea = graphics_info_t::glarea;
    if (! glarea) return;
 
+   if (side_by_side_now()) {
+      double half_width = surface_width_now / 2;
+      side_by_side_drag_half = (x >= half_width) ? 2 : 1;
+      x = side_by_side_pointer(x, side_by_side_drag_half);
+   }
+
    // GTK reports the second press of a double click twice, as a plain press
    // and then as a 2BUTTON_PRESS; the handler expects both.
    GdkEventButton event = make_button_event(GDK_BUTTON_PRESS, button, x, y, mods);
@@ -146,6 +232,11 @@ void bandicoot_core_button_release(int button, double x, double y, unsigned int 
 
    GtkWidget *glarea = graphics_info_t::glarea;
    if (! glarea) return;
+   x = side_by_side_pointer(x, side_by_side_drag_half);
+   unsigned int buttons = BANDICOOT_MOD_BUTTON1 | BANDICOOT_MOD_BUTTON2 | BANDICOOT_MOD_BUTTON3;
+   unsigned int this_button = (button == 1) ? BANDICOOT_MOD_BUTTON1
+                            : (button == 2) ? BANDICOOT_MOD_BUTTON2 : BANDICOOT_MOD_BUTTON3;
+   if ((mods & buttons & ~this_button) == 0) side_by_side_drag_half = 0;
    GdkEventButton event = make_button_event(GDK_BUTTON_RELEASE, button, x, y, mods);
    glarea_button_release(glarea, &event);
 }
@@ -154,6 +245,10 @@ void bandicoot_core_motion(double x, double y, unsigned int mods) {
 
    GtkWidget *glarea = graphics_info_t::glarea;
    if (! glarea) return;
+
+   unsigned int buttons = BANDICOOT_MOD_BUTTON1 | BANDICOOT_MOD_BUTTON2 | BANDICOOT_MOD_BUTTON3;
+   if ((mods & buttons) == 0) side_by_side_drag_half = 0;
+   x = side_by_side_pointer(x, side_by_side_drag_half);
 
    GdkEventMotion event;
    memset(&event, 0, sizeof(event));

@@ -920,6 +920,63 @@ void load_annotations(wxWindow *parent) {
    if (! path.empty()) bandicoot_core_load_annotations(path.utf8_string());
 }
 
+// ---------------------------------------------------- Stereo
+
+// Changes apply at once, as in Coot. One window at a time.
+void stereo(wxWindow *parent) {
+   static wxDialog *open_dialog = nullptr;
+   if (open_dialog) {
+      open_dialog->Raise();
+      return;
+   }
+
+   // the radio buttons' order, by the core's display-mode numbers
+   static const std::vector<int> modes = { 0, 2, 4, 5 };
+   auto index_of_mode = [](int mode) {
+      for (unsigned int i = 0; i < modes.size(); i++)
+         if (modes[i] == mode) return int(i);
+      return 0;
+   };
+
+   wxDialog *d = new_dialog(parent, "Stereo");
+   open_dialog = d;
+   d->Bind(wxEVT_DESTROY, [d](wxWindowDestroyEvent &e) {
+      if (e.GetEventObject() == d) open_dialog = nullptr;
+      e.Skip();
+   });
+   wxBoxSizer *col = new wxBoxSizer(wxVERTICAL);
+
+   RadioGroup *mode = new RadioGroup(d, "Display Mode",
+                                     { "Mono",
+                                       "Side by Side (Cross-Eyed)",
+                                       "Side by Side (Wall-Eyed)",
+                                       "Zalman (Row-Interleaved)" },
+                                     index_of_mode(bandicoot_core_stereo_mode()));
+   col->Add(mode, 0, wxEXPAND | wxBOTTOM, 10);
+   mode->on_change = [mode, index_of_mode](int i) {
+      bandicoot_core_set_stereo_mode(modes[i]);
+      // a mode that could not start leaves the previous one
+      mode->set_selection(index_of_mode(bandicoot_core_stereo_mode()));
+   };
+
+   TitledSlider *separation = new TitledSlider(d, "Eye Separation", 0.0, 4.0, 0.1,
+                                               bandicoot_core_stereo_separation(), 1);
+   separation->on_change = [](double v) { bandicoot_core_set_stereo_separation(float(v)); };
+   col->Add(separation, 0, wxEXPAND | wxBOTTOM, 10);
+
+   wxCheckBox *swap = new wxCheckBox(d, wxID_ANY, "Swap Eyes");
+   swap->SetValue(bandicoot_core_stereo_swap_eyes());
+   swap->Bind(wxEVT_CHECKBOX, [swap](wxCommandEvent &) {
+      bandicoot_core_set_stereo_swap_eyes(swap->GetValue());
+   });
+   col->Add(swap, 0, wxBOTTOM, 10);
+
+   wxStdDialogButtonSizer *buttons = d->CreateStdDialogButtonSizer(wxCLOSE);
+   col->Add(buttons, 0, wxEXPAND);
+   d->Bind(wxEVT_BUTTON, [d](wxCommandEvent &) { d->Destroy(); }, wxID_CLOSE);
+   show(d, col, 320);
+}
+
 const std::map<std::string, std::function<void(wxWindow *)>> &draw_actions() {
    static const std::map<std::string, std::function<void(wxWindow *)>> actions = {
       { "on_anisotropic_atoms1_activate",        anisotropic_atoms },
@@ -927,6 +984,7 @@ const std::map<std::string, std::function<void(wxWindow *)>> &draw_actions() {
       { "on_show_symmetry1_activate",            cell_and_symmetry },
       { "on_generic_display_objects1_activate",  generic_display_objects },
       { "on_ncs_ghost_control1_activate",        ncs_ghost_control },
+      { "on_stereo1_activate",                   stereo },
       { "on_simple1_activate",   [](wxWindow *p) { screenshot(p, Shot::Simple); } },
       { "on_povray1_activate",   [](wxWindow *p) { screenshot(p, Shot::Povray); } },
       { "on_raster3d1_activate", [](wxWindow *p) { screenshot(p, Shot::Raster3D); } },

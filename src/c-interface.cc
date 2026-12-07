@@ -142,6 +142,8 @@
 // #include "mtz-bits.h" stuff from here moved to cmtz-interface
 
 #ifdef BANDICOOT_UI_WX
+// Lay the GL surface out again after a stereo mode change (core-bridge.cc).
+void bandicoot_core_stereo_layout_changed();
 // The top toolbar's Toggle Hydrogens button, shown on or off.
 void bandicoot_wx_set_hydrogens_toggle(bool on);
 // The wx build's Go To Atom window (wxUI/bridge/core-bridge.cc).
@@ -1273,11 +1275,25 @@ int first_unsaved_coords_imol() {
 
 
 
+#ifdef BANDICOOT_UI_WX
+// The wx build draws every stereo mode into its one GL surface, so a mode
+// change sets the mode and lays the surface out again; nothing is rebuilt.
+static void wx_set_display_mode(int mode) {
+   if (graphics_info_t::display_mode == mode) return;
+   graphics_info_t::display_mode = mode;
+   graphics_info_t::in_wall_eyed_side_by_side_stereo_mode =
+      (mode == coot::SIDE_BY_SIDE_STEREO_WALL_EYE) ? 1 : 0;
+   if (graphics_info_t::use_graphics_interface_flag)
+      bandicoot_core_stereo_layout_changed();
+}
+#endif
+
 void hardware_stereo_mode() {
 
 #ifdef BANDICOOT_UI_WX
-   // the wx build has no stereo modes (each would replace the GL area)
-   std::cout << "INFO:: stereo modes are not available; staying in mono" << std::endl;
+   // quad-buffered stereo is not offered by the wx build's GL surface
+   std::cout << "INFO:: hardware stereo is not available; staying in the current mode"
+             << std::endl;
    return;
 #endif
    if (graphics_info_t::use_graphics_interface_flag) { 
@@ -1334,8 +1350,21 @@ void hardware_stereo_mode() {
 void zalman_stereo_mode() {
 
 #ifdef BANDICOOT_UI_WX
-   // the wx build has no stereo modes (each would replace the GL area)
-   std::cout << "INFO:: stereo modes are not available; staying in mono" << std::endl;
+   // The row mask needs a stencil buffer. Before the surface exists this
+   // cannot be checked here; draw_zalman_stereo() checks again.
+   if (graphics_info_t::use_graphics_interface_flag &&
+       graphics_info_t::glarea && graphics_info_t::make_current_gl_context(graphics_info_t::glarea)) {
+      GLint stencil_bits = 0;
+      glGetIntegerv(GL_STENCIL_BITS, &stencil_bits);
+      if (stencil_bits < 1) {
+         std::cout << "WARNING:: Zalman stereo needs a stencil buffer; the GL surface has "
+                   << stencil_bits << " stencil bits. Staying in the current mode." << std::endl;
+         info_dialog("Could not start Zalman stereo: the graphics surface has no stencil buffer");
+         return;
+      }
+   }
+   wx_set_display_mode(coot::ZALMAN_STEREO);
+   add_to_history_simple("zalman-stereo-mode");
    return;
 #endif
   // FIXME this is not really zalman!!!!!
@@ -1387,6 +1416,11 @@ void zalman_stereo_mode() {
 
 void mono_mode() {
 
+#ifdef BANDICOOT_UI_WX
+   wx_set_display_mode(coot::MONO_MODE);
+   add_to_history_simple("mono-mode");
+   return;
+#endif
    if (graphics_info_t::use_graphics_interface_flag) {
       
       if (graphics_info_t::display_mode != coot::MONO_MODE) { 
@@ -1448,9 +1482,14 @@ void mono_mode() {
 void side_by_side_stereo_mode(short int use_wall_eye_flag) {
 
 #ifdef BANDICOOT_UI_WX
-   // the wx build has no stereo modes (each would replace the GL area)
-   std::cout << "INFO:: stereo modes are not available; staying in mono" << std::endl;
-   return;
+   {
+      wx_set_display_mode(use_wall_eye_flag ? coot::SIDE_BY_SIDE_STEREO_WALL_EYE
+                                            : coot::SIDE_BY_SIDE_STEREO);
+      std::vector<coot::command_arg_t> wx_args;
+      wx_args.push_back(use_wall_eye_flag);
+      add_to_history_typed("side-by-side-stereo-mode", wx_args);
+      return;
+   }
 #endif
    if (graphics_info_t::use_graphics_interface_flag) {
 

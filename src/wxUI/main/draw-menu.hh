@@ -1,6 +1,6 @@
 // src/wxUI/main/draw-menu.hh
 //
-// The Draw menu's windows: Anisotropic Atoms, Additional Representation, Cell & Symmetry,
+// The Draw menu's windows: Anisotropic Atoms, Additional Representation, Cell & Symmetry, Stereo,
 // Generic Display Objects, NCS Ghost Control and the screenshots. Its items that act at once go to
 // the core directly (bandicoot_core_draw_direct).
 

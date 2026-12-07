@@ -20,6 +20,29 @@
 #endif // WINDOWS_MINGW
 // #define GRAPHICS_TESTING
 
+#ifdef BANDICOOT_UI_WX
+#include "wxUI/main/surface.hh"
+
+// The wx build has one GL surface, so side-by-side stereo draws both images
+// into it, one per half; the core sees a surface half as wide (see
+// bandicoot_core_gl_resize). 0 outside a side-by-side pass, 1 the left half,
+// 2 the right half.
+static int sbs_half = 0;
+
+// Exchange the two eyes' images.
+static bool stereo_swap_eyes = false;
+
+// Parity (0 or 1) of the GL rows, counted from the bottom of the surface, that
+// fall on even rows of the monitor counted from its top. Row-interleaved
+// displays assign eyes by physical row, so the stencil pattern follows the
+// surface's position on the monitor.
+static int zalman_even_row_parity = 0;
+
+bool stereo_swap_eyes_state() { return stereo_swap_eyes; }
+void set_stereo_swap_eyes(bool state) { stereo_swap_eyes = state; }
+void set_zalman_even_row_parity(int parity) { zalman_even_row_parity = parity & 1; }
+#endif // BANDICOOT_UI_WX
+
 
 void
 stereo_projection_setup_maybe(GtkWidget *widget, short int in_stereo_flag) {
@@ -27,6 +50,14 @@ stereo_projection_setup_maybe(GtkWidget *widget, short int in_stereo_flag) {
    bool do_first  = false;
    bool do_second = false;
 
+#ifdef BANDICOOT_UI_WX
+   if (graphics_info_t::display_mode_use_secondary_p() && sbs_half != 0) {
+      bool left_half = (sbs_half == 1);
+      if (stereo_swap_eyes) left_half = ! left_half;
+      do_first  = left_half;
+      do_second = ! left_half;
+   }
+#else
    if (graphics_info_t::display_mode_use_secondary_p()) {
       if (widget == graphics_info_t::glarea_2) {
 	 do_second = true;
@@ -34,6 +65,7 @@ stereo_projection_setup_maybe(GtkWidget *widget, short int in_stereo_flag) {
 	 do_first = true;
       }
    }
+#endif
 
    if (in_stereo_flag == IN_STEREO_HARDWARE_STEREO) {
       if (graphics_info_t::which_eye == graphics_info_t::LEFT_EYE)
@@ -118,6 +150,114 @@ stereo_projection_setup_maybe(GtkWidget *widget, short int in_stereo_flag) {
    }
 }
 
+// The projection for one image: returns the far clipping distance (fog uses it).
+static GLdouble
+set_view_projection(GtkWidget *widget, short int stereo_mode, float aspect_ratio) {
+
+   glMatrixMode(GL_PROJECTION);
+   glLoadIdentity();
+
+   stereo_projection_setup_maybe(widget, stereo_mode);
+
+   // 	 glOrtho(GLdouble left,   GLdouble right,
+   //                 GLdouble bottom, GLdouble top,
+   //                 GLdouble near,   GLdouble far);
+
+   GLdouble near_scale = 0.1;
+
+   GLdouble near = -near_scale*graphics_info_t::zoom * (graphics_info_t::clipping_front*-0.1 + 1.0);
+   GLdouble far  =        0.30*graphics_info_t::zoom * (graphics_info_t::clipping_back* -0.1 + 1.0);
+
+   glOrtho(-0.3*graphics_info_t::zoom*aspect_ratio, 0.3*graphics_info_t::zoom*aspect_ratio,
+           -0.3*graphics_info_t::zoom,  0.3*graphics_info_t::zoom,
+           near, far);
+   return far;
+}
+
+// The model-view matrix for the current view; m is set to the scene rotation.
+static void
+set_view_modelview(GL_matrix &m) {
+
+   glMatrixMode(GL_MODELVIEW);
+   glLoadIdentity();
+
+   // Scene Rotation
+   m.from_quaternion(graphics_info_t::quat); // consider a constructor.
+   glMultMatrixf(m.get());
+
+   // Translate the scene to the the view centre
+   // i.e. the screenrotation center is at (X(), Y(), Z())
+   //
+   glTranslatef(-graphics_info_t::RotationCentre_x(),
+                -graphics_info_t::RotationCentre_y(),
+                -graphics_info_t::RotationCentre_z());
+}
+
+#ifdef BANDICOOT_UI_WX
+// Atom picking unprojects through the GL state left by the last frame. After
+// a stereo frame that state belongs to one eye, so it is set again for the
+// view the user aims at: the mid-point view for Zalman, and for side-by-side
+// the image in the half that was clicked (half is 1 or 2), with that half's
+// viewport at the origin because the pointer is given relative to the half.
+void
+stereo_set_pick_view(int half) {
+
+   GtkWidget *widget = graphics_info_t::glarea;
+   if (! widget) return;
+   if (! graphics_info_t::make_current_gl_context(widget)) return;
+
+   int w = 0, h = 0;
+   bandicoot_wx_surface_pixel_size(&w, &h);
+   if (w <= 0 || h <= 0) return;
+
+   short int stereo_mode = IN_STEREO_MONO;
+   if (graphics_info_t::display_mode_use_secondary_p()) {
+      int wl = w / 2;
+      bandicoot_wx_surface_set_viewport(0, 0, (half == 2) ? (w - wl) : wl, h);
+      sbs_half = (half == 2) ? 2 : 1;
+      stereo_mode = (half == 2) ? IN_STEREO_SIDE_BY_SIDE_RIGHT : IN_STEREO_SIDE_BY_SIDE_LEFT;
+   } else {
+      bandicoot_wx_surface_set_viewport(0, 0, w, h);
+   }
+   float aspect_ratio = float(widget->allocation.width)/float(widget->allocation.height);
+   set_view_projection(widget, stereo_mode, aspect_ratio);
+   GL_matrix m;
+   set_view_modelview(m);
+   sbs_half = 0;
+}
+
+// Both images of side-by-side stereo, each in its half of the surface.
+static gint
+draw_side_by_side_in_one_surface(GtkWidget *widget, GdkEventExpose *event) {
+
+   int w = 0, h = 0;
+   bandicoot_wx_surface_pixel_size(&w, &h);
+   if (w <= 0 || h <= 0) return TRUE;
+   if (! graphics_info_t::make_current_gl_context(widget)) return TRUE;
+
+   int wl = w / 2;
+   int wr = w - wl;
+
+   // each half clears and draws only itself; the left pass leaves the swap
+   // to the right pass (see draw_mono)
+   sbs_half = 1;
+   bandicoot_wx_surface_set_viewport(0, 0, wl, h);
+   bandicoot_wx_surface_set_scissor(true, 0, 0, wl, h);
+   draw_mono(widget, event, IN_STEREO_SIDE_BY_SIDE_LEFT);
+
+   sbs_half = 2;
+   bandicoot_wx_surface_set_viewport(wl, 0, wr, h);
+   bandicoot_wx_surface_set_scissor(true, wl, 0, wr, h);
+   draw_mono(widget, event, IN_STEREO_SIDE_BY_SIDE_RIGHT);
+
+   bandicoot_wx_surface_set_scissor(false);
+   sbs_half = 0;
+
+   stereo_set_pick_view(1);
+   return TRUE;
+}
+#endif // BANDICOOT_UI_WX
+
 gint
 draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
 
@@ -141,8 +281,11 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
 
    // GLCONTEXT
    int gl_context = GL_CONTEXT_MAIN;
+#ifndef BANDICOOT_UI_WX
+   // the wx build draws both side-by-side images with its one context
    if (stereo_mode == IN_STEREO_SIDE_BY_SIDE_RIGHT)
       gl_context = GL_CONTEXT_SECONDARY;
+#endif
 
    gl_context_info_t gl_info(graphics_info_t::glarea, graphics_info_t::glarea_2);
 
@@ -221,23 +364,7 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
       }
 
 
-      glMatrixMode(GL_PROJECTION);
-      glLoadIdentity();
-
-      stereo_projection_setup_maybe(widget, stereo_mode);
-
-      // 	 glOrtho(GLdouble left,   GLdouble right,
-      //                 GLdouble bottom, GLdouble top,
-      //                 GLdouble near,   GLdouble far);
-
-      GLdouble near_scale = 0.1;
-      
-      GLdouble near = -near_scale*graphics_info_t::zoom * (graphics_info_t::clipping_front*-0.1 + 1.0);
-      GLdouble far  =        0.30*graphics_info_t::zoom * (graphics_info_t::clipping_back* -0.1 + 1.0);
-
-      glOrtho(-0.3*graphics_info_t::zoom*aspect_ratio, 0.3*graphics_info_t::zoom*aspect_ratio,
-	      -0.3*graphics_info_t::zoom,  0.3*graphics_info_t::zoom,
-	      near, far);
+      GLdouble far = set_view_projection(widget, stereo_mode, aspect_ratio);
 
       if (graphics_info_t::esoteric_depth_cue_flag) {
 	 glFogf(GL_FOG_START,  0.0f);
@@ -261,20 +388,8 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
 	 glPopMatrix();
       }
 
-      glMatrixMode(GL_MODELVIEW);
-      glLoadIdentity();
-
-      // Scene Rotation
       GL_matrix m;
-      m.from_quaternion(graphics_info_t::quat); // consider a constructor.
-      glMultMatrixf(m.get());
-
-      // Translate the scene to the the view centre
-      // i.e. the screenrotation center is at (X(), Y(), Z())
-      //
-      glTranslatef(-graphics_info_t::RotationCentre_x(),
-		   -graphics_info_t::RotationCentre_y(),
-		   -graphics_info_t::RotationCentre_z());
+      set_view_modelview(m);
 
       draw_molecular_triangles(widget);
 
@@ -390,7 +505,12 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
 	 // used we use the correct part of theMapContours.
 	 //
          // BL says:: bad hack FIXME
+#ifdef BANDICOOT_UI_WX
+         // one context, so one set of map display lists, whichever image
+         if (true) {
+#else
          if (stereo_mode == IN_STEREO_ZALMAN_LEFT || stereo_mode == IN_STEREO_ZALMAN_RIGHT) {
+#endif
 	    graphics_info_t::molecules[ii].draw_density_map(graphics_info_t::display_lists_for_maps_flag,
 							    0);
          } else {
@@ -518,7 +638,11 @@ draw_mono(GtkWidget *widget, GdkEventExpose *event, short int stereo_mode) {
       display_density_level_maybe();
 
       // BL says:: not sure if we dont need to do this for 2nd Zalman view
-      if (stereo_mode != IN_STEREO_HARDWARE_STEREO && stereo_mode != IN_STEREO_ZALMAN_RIGHT) {
+      bool swap_now = (stereo_mode != IN_STEREO_HARDWARE_STEREO && stereo_mode != IN_STEREO_ZALMAN_RIGHT);
+#ifdef BANDICOOT_UI_WX
+      if (stereo_mode == IN_STEREO_SIDE_BY_SIDE_LEFT) swap_now = false;
+#endif
+      if (swap_now) {
          /* Swap backbuffer to front */
 #ifdef BANDICOOT_UI_WX
          bandicoot_wx_surface_swap_buffers();
@@ -715,6 +839,22 @@ gint draw(GtkWidget *widget, GdkEventExpose *event) {
       PyGILState_Release(gstate);
    }
 #endif
+#ifdef BANDICOOT_UI_WX
+   // One surface for every mode; a mode leaves the viewport as it needs it.
+   if (graphics_info_t::display_mode_use_secondary_p()) {
+      draw_side_by_side_in_one_surface(widget, event);
+   } else {
+      int w = 0, h = 0;
+      bandicoot_wx_surface_pixel_size(&w, &h);
+      if (w > 0 && h > 0)
+         bandicoot_wx_surface_set_viewport(0, 0, w, h);
+      if (graphics_info_t::display_mode == coot::ZALMAN_STEREO)
+         draw_zalman_stereo(widget, event);
+      else
+         draw_mono(widget, event, IN_STEREO_MONO);
+   }
+   return TRUE;
+#endif
    if (graphics_info_t::display_mode == coot::HARDWARE_STEREO_MODE) {
       draw_hardware_stereo(widget, event);
    } else {
@@ -813,6 +953,20 @@ gint draw_hardware_stereo(GtkWidget *widget, GdkEventExpose *event) {
 
 gint draw_zalman_stereo(GtkWidget *widget, GdkEventExpose *event) {
 
+#ifdef BANDICOOT_UI_WX
+   // Without a stencil buffer every row would get both images; draw mono.
+   if (graphics_info_t::make_current_gl_context(widget)) {
+      GLint stencil_bits = 0;
+      glGetIntegerv(GL_STENCIL_BITS, &stencil_bits);
+      if (stencil_bits < 1) {
+         std::cout << "WARNING:: Zalman stereo needs a stencil buffer and the GL surface "
+                   << "has none; switching to mono" << std::endl;
+         graphics_info_t::display_mode = coot::MONO_MODE;
+         return draw_mono(widget, event, IN_STEREO_MONO);
+      }
+   }
+#endif
+
    // tinker with graphics_info_t::quat, rotate it left, draw it,
    // rotate it right, draw it.
    graphics_info_t g; // is this a slow thing?
@@ -857,6 +1011,16 @@ gint draw_zalman_stereo(GtkWidget *widget, GdkEventExpose *event) {
      glStencilFunc(GL_ALWAYS, 1, 1);
      glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 
+#ifdef BANDICOOT_UI_WX
+     // Whole-pixel rows rather than lines: a line's width is scaled on some
+     // desktops and would cover more than one row. The ortho above maps one
+     // unit to one pixel, so undo the quarter-pixel nudge.
+     glTranslatef(-0.33F,-0.33F,0.0F);
+     int h = viewport[3], w=viewport[2];
+     int first_row = zalman_even_row_parity ^ (stereo_swap_eyes ? 1 : 0);
+     for (int y=first_row; y<h; y+=2)
+        glRecti(0, y, w, y+1);
+#else
      bandicoot_line_width(1.0);
      glBegin(GL_LINES);
      int h = viewport[3], w=viewport[2];
@@ -866,6 +1030,7 @@ gint draw_zalman_stereo(GtkWidget *widget, GdkEventExpose *event) {
        glVertex2i(w,y);
      }
      glEnd();
+#endif
 
      glColorMask(true,true,true,true);
      glDepthMask(true);
@@ -894,6 +1059,9 @@ gint draw_zalman_stereo(GtkWidget *widget, GdkEventExpose *event) {
    trackball(spin_quat, 0, 0, -g.hardware_stereo_angle_factor*0.0358, 0.0, tbs);
    add_quats(spin_quat, graphics_info_t::quat, graphics_info_t::quat);
 
+#ifdef BANDICOOT_UI_WX
+   stereo_set_pick_view(0);
+#endif
    return TRUE;
 }
 
