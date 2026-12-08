@@ -20,6 +20,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -209,6 +210,24 @@ private:
 // the GL surface
 // -------------------------------------------------------------------------
 
+// The viewport and scissor box the renderer last asked for. Making the
+// context current can reset both to the whole surface, so they are applied
+// again each time (side-by-side stereo draws into one half at a time).
+static int  wanted_viewport[4] = { 0, 0, 0, 0 };
+static bool wanted_scissor_on  = false;
+static int  wanted_scissor[4]  = { 0, 0, 0, 0 };
+
+static void apply_wanted_gl_boxes() {
+   if (wanted_viewport[2] > 0 && wanted_viewport[3] > 0)
+      glViewport(wanted_viewport[0], wanted_viewport[1], wanted_viewport[2], wanted_viewport[3]);
+   if (wanted_scissor_on) {
+      glEnable(GL_SCISSOR_TEST);
+      glScissor(wanted_scissor[0], wanted_scissor[1], wanted_scissor[2], wanted_scissor[3]);
+   } else {
+      glDisable(GL_SCISSOR_TEST);
+   }
+}
+
 class GLSurface : public wxGLCanvas {
 public:
    GLSurface(wxWindow *parent, const wxGLAttributes &attrs)
@@ -244,7 +263,9 @@ public:
 
    bool make_current() {
       if (! IsShownOnScreen()) return false;
-      return SetCurrent(*context);
+      if (! SetCurrent(*context)) return false;
+      apply_wanted_gl_boxes();
+      return true;
    }
 
    // Draw now, as gtk_widget_draw() did: much of the core redraws
@@ -258,8 +279,19 @@ public:
          resize_core();
          bandicoot_core_gl_init();
       }
+      bandicoot_core_set_surface_screen_row(screen_row());
       bandicoot_core_gl_draw();
       rendering = false;
+   }
+
+   // The row of the monitor, in its pixels counted from its top, on which the
+   // surface's top row lies.
+   int screen_row() const {
+      int d = wxDisplay::GetFromWindow(this);
+      int display_top = 0;
+      if (d != wxNOT_FOUND) display_top = wxDisplay(d).GetGeometry().GetTop();
+      int y = GetScreenPosition().y - display_top;
+      return int(std::lround(y * GetContentScaleFactor()));
    }
 
    // Sees each key press first; true if it took the key.
@@ -561,16 +593,23 @@ public:
       });
 
       wxGLAttributes attrs;
-      attrs.PlatformDefaults().RGBA().DoubleBuffer().Depth(24)
+      // the stencil buffer is for Zalman stereo's row mask
+      attrs.PlatformDefaults().RGBA().DoubleBuffer().Depth(24).Stencil(8)
          .SampleBuffers(1).Samplers(4).EndList();
       if (! wxGLCanvas::IsDisplaySupported(attrs)) {
          std::cout << "WARNING:: multisampled GL surface unavailable, using a plain one"
                    << std::endl;
          attrs.Reset();
-         attrs.PlatformDefaults().RGBA().DoubleBuffer().Depth(24).EndList();
+         attrs.PlatformDefaults().RGBA().DoubleBuffer().Depth(24).Stencil(8).EndList();
       }
       surface = new GLSurface(splitter, attrs);
       splitter->Initialize(surface);
+      // a row-interleaved stereo frame depends on where the surface sits
+      Bind(wxEVT_MOVE, [this](wxMoveEvent &e) {
+         if (surface && bandicoot_core_stereo_needs_screen_position())
+            surface->Refresh(false);
+         e.Skip();
+      });
       transient_area->Hide();
       setup_accept_reject();
       setup_sequence_views();
@@ -1352,6 +1391,36 @@ void bandicoot_wx_surface_read_back(std::function<void()> read) {
 void bandicoot_wx_surface_redraw() {
    GLSurface *s = the_surface();
    if (s) s->redraw();
+}
+
+void bandicoot_wx_surface_set_viewport(int x, int y, int width, int height) {
+   wanted_viewport[0] = x;
+   wanted_viewport[1] = y;
+   wanted_viewport[2] = width;
+   wanted_viewport[3] = height;
+   GLSurface *s = the_surface();
+   if (s && s->make_current()) {} // applies it
+}
+
+void bandicoot_wx_surface_set_scissor(bool on, int x, int y, int width, int height) {
+   wanted_scissor_on = on;
+   wanted_scissor[0] = x;
+   wanted_scissor[1] = y;
+   wanted_scissor[2] = width;
+   wanted_scissor[3] = height;
+   GLSurface *s = the_surface();
+   if (s && s->make_current()) {}
+}
+
+void bandicoot_wx_surface_pixel_size(int *width, int *height) {
+   GLSurface *s = the_surface();
+   *width = 0;
+   *height = 0;
+   if (! s) return;
+   wxSize size = s->GetClientSize();
+   double f = s->GetContentScaleFactor();
+   *width  = int(size.x * f);
+   *height = int(size.y * f);
 }
 
 double bandicoot_wx_surface_backing_scale() {

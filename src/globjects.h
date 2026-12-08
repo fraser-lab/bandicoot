@@ -67,6 +67,15 @@ void debug_eye_position(GtkWidget *widget);
 gint draw_hardware_stereo(GtkWidget *widget, GdkEventExpose *event);
 gint draw_zalman_stereo(GtkWidget *widget, GdkEventExpose *event);
 void stereo_projection_setup_maybe(GtkWidget *widget, short int in_stereo_flag);
+#ifdef BANDICOOT_UI_WX
+// Stereo in the wx build's single GL surface (draw.cc).
+bool stereo_swap_eyes_state();
+void set_stereo_swap_eyes(bool state);
+void set_zalman_even_row_parity(int parity);
+// Set the GL state picking reads for the view under the pointer: half is
+// 1 or 2 for a side-by-side half, ignored otherwise.
+void stereo_set_pick_view(int half);
+#endif
 coot::Cartesian eye_position();
 
 void do_drag_pan(gdouble x, gdouble y, GtkWidget *widget);

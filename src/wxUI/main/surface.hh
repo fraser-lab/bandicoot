@@ -35,6 +35,12 @@ bool   bandicoot_wx_surface_make_current();
 void   bandicoot_wx_surface_swap_buffers();
 void   bandicoot_wx_surface_redraw();       // synchronous, like gtk_widget_draw()
 double bandicoot_wx_surface_backing_scale();
+// The viewport and scissor box (GL pixels) for drawing; kept and applied again
+// whenever the context is made current.
+void   bandicoot_wx_surface_set_viewport(int x, int y, int width, int height);
+void   bandicoot_wx_surface_set_scissor(bool on, int x = 0, int y = 0, int width = 0, int height = 0);
+// The surface's size in GL (backing-store) pixels.
+void   bandicoot_wx_surface_pixel_size(int *width, int *height);
 // Draws a frame without showing it and runs read while that frame is the GL
 // read buffer, for capturing the graphics as they are.
 void   bandicoot_wx_surface_read_back(std::function<void()> read);

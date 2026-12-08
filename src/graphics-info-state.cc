@@ -861,6 +861,8 @@ graphics_info_t::save_state_file(const std::string &filename, short int il) {
       int stereo_display_mode = 1;
       commands.push_back(state_command("side-by-side-stereo-mode", stereo_display_mode, il));
    }
+   if (display_mode == coot::ZALMAN_STEREO)
+      commands.push_back(state_command("zalman-stereo-mode", il));
    // 
    if (stereo_mode_state() == 1)
       commands.push_back(state_command("hardware-stereo-mode", il));

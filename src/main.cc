@@ -602,6 +602,12 @@ main (int argc, char *argv[]) {
 	 // (native menu bar, toolbar, sidebar, A/R bar, status strip); the wx
 	 // build shows its own window instead.
 	 bandicoot_wx_create_main_window(main_title);
+	 // --zalman-stereo and --side-by-side; the GTK build chose these when
+	 // it made the GL area
+	 if (cld.hardware_stereo_flag == coot::ZALMAN_STEREO)
+	    zalman_stereo_mode();
+	 if (cld.hardware_stereo_flag == coot::SIDE_BY_SIDE_STEREO)
+	    side_by_side_stereo_mode(0);
 #else
 #ifdef __APPLE__
 	 // Install the native macOS menu bar *before* showing the window so

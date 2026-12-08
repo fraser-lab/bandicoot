@@ -78,6 +78,7 @@ const std::map<std::string, const char *> item_icons = {
    { "on_ncs_ghost_control1_activate", "ghosts.svg" },
    { "on_rock_view_on_off1_activate", "rock-view.svg" },
    { "on_spin_view_on_off1_activate", "spin-view.svg" },
+   { "on_stereo1_activate", "stereo-view.svg" },
    { "on_undo_last_navigation1_activate", "stock-menu-undo.png" },
    { "on_bond_colours1_activate", "stock-menu-select-color.png" },
    { "on_bond_parameters1_activate", "stock-menu-preferences.png" },
@@ -475,6 +476,7 @@ const std::vector<MenuEntry> entries = {
             item("Povray...", "on_povray1_activate"),
             item("Raster3D...", "on_raster3d1_activate"),
          }),
+         item("Stereo...", "on_stereo1_activate"),
          item("Undo Last Navigation", "on_undo_last_navigation1_activate"),
       }),
       submenu("Measures", {

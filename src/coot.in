@@ -242,8 +242,10 @@ if [ $systype = Darwin ] ; then
    GSETTINGS_BACKEND=memory
    XLOCALEDIR=$COOT_PREFIX/share/X11/locale
    LIBTHAI_DICTDIR=$COOT_PREFIX/share/libthai
+   OPENSSL_CONF=$COOT_PREFIX/etc/ssl/openssl.cnf
+   OPENSSL_MODULES=$COOT_PREFIX/lib/ossl-modules
    export FONTCONFIG_FILE XDG_DATA_DIRS XDG_CONFIG_DIRS GSETTINGS_BACKEND \
-          XLOCALEDIR LIBTHAI_DICTDIR
+          XLOCALEDIR LIBTHAI_DICTDIR OPENSSL_CONF OPENSSL_MODULES
 fi
 if [ $systype = IRIX ] ; then 
    if [ -z "$LD_LIBRARYN32_PATH" ] ;  then

@@ -33,6 +33,24 @@ void bandicoot_core_gl_resize(int surface_width, int surface_height,
                               int window_width, int window_height);
 void bandicoot_core_gl_draw();
 
+// Stereo. Modes use the core's display-mode numbers: 0 mono, 2 side-by-side
+// cross-eyed, 4 side-by-side wall-eyed, 5 Zalman (row-interleaved).
+int   bandicoot_core_stereo_mode();
+void  bandicoot_core_set_stereo_mode(int mode);
+// The eye separation (the core's stereo angle factor, 1 by default).
+float bandicoot_core_stereo_separation();
+void  bandicoot_core_set_stereo_separation(float separation);
+bool  bandicoot_core_stereo_swap_eyes();
+void  bandicoot_core_set_stereo_swap_eyes(bool state);
+// Whether a frame depends on where the surface sits on its monitor (so a
+// window move needs a redraw), and that position: the monitor row, in its
+// pixels from its top, of the surface's top row. Given before each frame.
+bool  bandicoot_core_stereo_needs_screen_position();
+void  bandicoot_core_set_surface_screen_row(int top_row);
+// Lay the surface out again after a mode change (side-by-side gives the core
+// half of it) and redraw.
+void  bandicoot_core_stereo_layout_changed();
+
 // Mouse. button is 1 (left), 2 (middle) or 3 (right); click_count is 2 for
 // the second press of a double click. mods is the pointer state at the time of
 // the event, including the button just pressed.
