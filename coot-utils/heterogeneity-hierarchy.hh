@@ -6,7 +6,7 @@
  *
  * The scheme is held on the molecule, parsed, and written back from there: a
  * file's scheme is never passed through unread. A scheme that cannot be
- * interpreted is not attached to the molecule at all.
+ * interpreted is not attached to the molecule; a flat one stands in for it.
  *
  * Every category and tag name of the scheme lives in the .cc, together with
  * the code that reads and writes them, so that a change to the scheme is a
@@ -30,6 +30,7 @@
 #ifndef COOT_HETEROGENEITY_HIERARCHY_HH
 #define COOT_HETEROGENEITY_HIERARCHY_HH
 
+#include <set>
 #include <string>
 #include <vector>
 #include <mmdb2/mmdb_manager.h>
@@ -66,8 +67,20 @@ namespace coot {
          std::vector<std::string> ids;
       };
 
-      //! The scheme of one model. Empty when the model has none.
+      //! The scheme of one model.
+      //
+      //! A model always has one. When its file supplied none that could be
+      //! used, it has a flat one synthesised from the alternate conformations:
+      //! a root, and one node per altLoc, the altLocs mutually exclusive.
+      //! Only a scheme the file supplied, or one the user has edited, is
+      //! written out; a synthesised one is a stand-in, not data.
       struct hierarchy_t {
+         enum class origin_t { synthesised, from_file };
+         origin_t origin = origin_t::synthesised;
+         //! Set by an edit of the scheme itself (not by an edit of the atoms).
+         bool edited = false;
+         bool should_write() const { return origin == origin_t::from_file || edited; }
+
          std::vector<node_t> nodes;
          std::vector<rule_t> rules;
          //! Column names as read (the part after the '.'), in file order, so
@@ -126,6 +139,29 @@ namespace coot {
       //! hierarchy is returned: an unusable scheme is never attached.
       hierarchy_t hierarchy_for_model(const mmcif_document_t *doc, mmdb::Manager *mol,
                                       std::vector<std::string> *problems);
+
+      //! The flat scheme of \a mol, and the matching id on every atom.
+      //
+      //! The root is "Base"; each altLoc letter is a node under it, named
+      //! for the letter, and the letters exclude one another. An atom with no
+      //! altLoc belongs to the root.
+      hierarchy_t make_flat(mmdb::Manager *mol);
+
+      //! Bring a synthesised, unedited scheme up to date with the atoms of
+      //! \a mol, whose altLocs may have changed. Any other scheme is left
+      //! alone.
+      void sync_flat(hierarchy_t &h, mmdb::Manager *mol);
+
+      //! The node ids of \a h in tree order: each root, then its subtrees
+      //! depth first, children in the order they are listed. A node that is
+      //! not reachable from a root comes after the rest.
+      std::vector<std::string> node_order(const hierarchy_t &h);
+
+      //! The nodes shown when the state \a selected is chosen: the node and
+      //! its ancestors, and its descendants if \a include_children. Every
+      //! node when \a selected is empty or not a node of \a h.
+      std::set<std::string> visible_nodes(const hierarchy_t &h, const std::string &selected,
+                                          bool include_children);
 
       //! Everything that makes \a h unusable with the atoms of \a mol.
       //

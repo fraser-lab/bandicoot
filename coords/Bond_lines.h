@@ -902,7 +902,11 @@ public:
    // the altLoc labels rather than the order atoms happen to be traversed in -- the
    // same file must always give the same colours. The blank altLoc is always index 0.
    std::map<std::string, int> altloc_colour_index_map;
-   void set_altloc_colour_index_map(const atom_selection_container_t &asc);
+   // When the model's heterogeneity nodes are given (tree order, root first), an atom
+   // takes the index of its node rather than of its altLoc, the root being the bulk.
+   std::map<mmdb::Atom *, int> heterogeneity_colour_index_map;
+   void set_altloc_colour_index_map(const atom_selection_container_t &asc,
+                                    const std::vector<std::string> &heterogeneity_nodes);
    int altloc_colour_index(mmdb::Atom *at) const;
 
    // getting caught out with Bond_lines_container dependencies?
@@ -981,9 +985,13 @@ public:
    // constructor used to hard-code do_bonds_to_hydrogens = 1, so a mode built through
    // it ignored the molecule's "Draw Hydrogens" setting. Defaulted to true so the
    // pre-existing user-defined / occupancy / B-factor modes are unchanged.
+   //
+   // heterogeneity_nodes is for COLOUR_BY_ALTLOC_MODE only; see
+   // set_altloc_colour_index_map().
    Bond_lines_container (const atom_selection_container_t &SelAtom,
 			 int imol, bond_representation_type br_type,
-			 bool draw_hydrogens_flag_in = true);
+			 bool draw_hydrogens_flag_in = true,
+			 const std::vector<std::string> &heterogeneity_nodes = std::vector<std::string>());
 
    explicit Bond_lines_container(int col);
 

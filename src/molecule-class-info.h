@@ -51,7 +51,6 @@ namespace coot {
    // is included by 36 files and deliberately does not. See the mmcif_doc
    // member below.
    struct mmcif_document_t;
-   namespace heterogeneity { struct hierarchy_t; }
 }
 
 enum {CONTOUR_UP, CONTOUR_DOWN};
@@ -108,6 +107,7 @@ enum {CONTOUR_UP, CONTOUR_DOWN};
 #include "coot-utils/coot-coord-extras.hh"
 #include "coot-utils/xmap-stats.hh"
 #include "coot-utils/atom-tree.hh"
+#include "coot-utils/model-bundle.hh"
 #include "crunch-model.hh"
 
 #include "geometry/protein-geometry.hh"
@@ -446,18 +446,27 @@ class molecule_class_info_t {
    // inline below, where unique_ptr to an incomplete type will not compile.
    // shared_ptr type-erases its deleter at construction -- which happens in
    // gemmi-coords.cc, where the type is complete -- so it is fine here.
-   std::shared_ptr<coot::mmcif_document_t> mmcif_doc;
+   std::shared_ptr<const coot::mmcif_document_t> mmcif_doc;
    // public acces to this is below
 
    // BANDICOOT: the model's heterogeneity scheme, read from its mmCIF and
-   // written back from here (never passed through from mmcif_doc). Null when
-   // the model has none, including when the file's scheme could not be used;
-   // het_hierarchy_problems then says why. Set on every read, undo included.
-   std::shared_ptr<coot::heterogeneity::hierarchy_t> het_hierarchy;
+   // written back from here (never passed through from mmcif_doc). When the
+   // file had none that could be used it is a synthesised flat one, and
+   // het_hierarchy_problems says why a file's scheme was not used. Set on
+   // every read, undo included.
+   //
+   // atom_sel, mmcif_doc and het_hierarchy are one coot::model_t held as
+   // three members: model_for_io() assembles it and adopt_model_data() takes
+   // the rest of one in, so reads, writes and copies handle all three.
+   coot::heterogeneity::hierarchy_t het_hierarchy;
    std::vector<std::string> het_hierarchy_problems;
-   void attach_heterogeneity_hierarchy(const coot::mmcif_document_t *doc,
-                                       const std::string &file_name);
-   // a backup has to keep the hierarchy, so it is mmCIF whenever there is one
+   // The state chosen in the Heterogeneity Hierarchy window, "" for all of them.
+   std::string het_selected_node;
+   bool het_include_children = true;
+   // Leaves the atoms of states not shown out of bonds_box.
+   void apply_heterogeneity_visibility();
+   void install_read_model(const coot::model_t &m, const std::string &file_name);
+   // a backup has to keep the hierarchy, so it is mmCIF whenever it is written
    bool backup_as_mmcif() const;
 
    void unalt_conf_residue_atoms(mmdb::Residue *residue_p);
@@ -3123,11 +3132,30 @@ public:        //                      public
    //! longer exists. The header browser is the one consumer outside this class.
    const coot::mmcif_document_t *get_mmcif_document() const { return mmcif_doc.get(); }
 
-   //! The heterogeneity scheme, or null if the model has none.
-   const coot::heterogeneity::hierarchy_t *get_heterogeneity_hierarchy() const {
-      return het_hierarchy.get();
+   //! The model, its document and its heterogeneity scheme, for writing or
+   //! copying. Brings a synthesised scheme up to date with the atoms first.
+   coot::model_t model_for_io();
+   //! Take the document and the scheme of \a m (not its atoms, which the
+   //! install functions take); a null document leaves the current one.
+   void adopt_model_data(const coot::model_t &m);
+
+   const coot::heterogeneity::hierarchy_t &get_heterogeneity_hierarchy() const {
+      return het_hierarchy;
    }
-   bool has_heterogeneity_hierarchy() const { return het_hierarchy != nullptr; }
+   //! Whether a save in mmCIF carries the scheme (see hierarchy_t).
+   bool heterogeneity_hierarchy_is_written() const { return het_hierarchy.should_write(); }
+   //! The scheme's node ids in tree order, a synthesised scheme brought up to
+   //! date first. Colour by Alt. Conf. numbers the nodes in this order.
+   std::vector<std::string> heterogeneity_node_order();
+   //! The carbon colour Colour by Alt. Conf. gives the node at \a index_in_order.
+   coot::colour_t heterogeneity_node_colour(int index_in_order);
+   //! The number of atoms in each node.
+   std::map<std::string, int> heterogeneity_atom_counts();
+   //! Show only the state \a node (its ancestors, and its descendants if
+   //! \a include_children); "" shows every state. Redraws.
+   void set_heterogeneity_selection(const std::string &node, bool include_children);
+   const std::string &heterogeneity_selected_node() const { return het_selected_node; }
+   bool heterogeneity_include_children() const { return het_include_children; }
    //! Why the scheme of the file last read could not be used; empty if it
    //! could, or if there was none.
    const std::vector<std::string> &heterogeneity_hierarchy_problems() const {

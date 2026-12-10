@@ -42,6 +42,9 @@
 #include <iomanip>
 #include <string>
 #include <vector>
+#include <functional>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <cmath>
 
@@ -183,15 +186,15 @@ molecule_class_info_t::handle_read_draw_molecule(int imol_no_in,
    // The document this read produced, if any, is also what the heterogeneity
    // hierarchy is taken from: a document left over from an earlier read must
    // not supply one.
-   std::shared_ptr<coot::mmcif_document_t> read_doc;
-   atom_sel = get_atom_selection(filename, allow_duplseqnum, verbose, convert_to_v2_atom_names_flag,
-                                 &read_doc);
-   if (read_doc)
-      mmcif_doc = read_doc;
+   coot::model_t read = coot::read_model(filename, allow_duplseqnum, verbose,
+                                         convert_to_v2_atom_names_flag);
+   atom_sel = read.atom_sel;
+   if (read.doc)
+      mmcif_doc = read.doc;
 
    if (atom_sel.read_success == 1) {
 
-      attach_heterogeneity_hierarchy(read_doc.get(), filename);
+      install_read_model(read, filename);
 
       // update the geometry as needed
       geom_p->read_extra_dictionaries_for_molecule(atom_sel.mol, imol_no,
@@ -3669,6 +3672,7 @@ molecule_class_info_t::makebonds(float min_dist, float max_dist, const coot::pro
    bonds_box_type = coot::NORMAL_BONDS;
    if (! draw_hydrogens_flag)
       bonds_box_type = coot::BONDS_NO_HYDROGENS;
+   apply_heterogeneity_visibility();
 
 }
 
@@ -3679,6 +3683,7 @@ molecule_class_info_t::makebonds(float max_dist, const coot::protein_geometry *g
 
    bonds_box.clear_up();
    bonds_box = bonds.make_graphical_bonds();
+   apply_heterogeneity_visibility();
 }
 
 // we remove the argument for add_residue_indices because they are no longer useful.
@@ -3715,6 +3720,7 @@ molecule_class_info_t::makebonds(const coot::protein_geometry *geom_p,
    bonds_box_type = coot::NORMAL_BONDS;
    if (! draw_hydrogens_flag)
       bonds_box_type = coot::BONDS_NO_HYDROGENS;
+   apply_heterogeneity_visibility();
 
 }
 
@@ -3796,6 +3802,7 @@ molecule_class_info_t::make_colour_by_chain_bonds(const std::set<int> &no_bonds_
    bonds_box_type = coot::COLOUR_BY_CHAIN_BONDS;
    if (goodsell_mode)
       bonds_box_type = coot::COLOUR_BY_CHAIN_GOODSELL;
+   apply_heterogeneity_visibility();
 
    // I don't think that this should be here - it should be in caller function
    //
@@ -3803,23 +3810,23 @@ molecule_class_info_t::make_colour_by_chain_bonds(const std::set<int> &no_bonds_
       graphics_info_t::graphics_draw();
 }
 
-// BANDICOOT: "Colour by Alt. Conf." -- bonds coloured by alt conf.
-//
-// With no _pdbx_heterogeneity_hierarchy present (the only case in the 0.1.x.x line) the
-// alt-conf label IS the state, so this colours by altLoc. When the hierarchy category is
-// read (v0.2.x), the index handed to the colour map becomes the hierarchy node rather
-// than the raw label and nothing here has to change.
+// BANDICOOT: "Colour by Alt. Conf." -- carbons coloured by heterogeneity node. A
+// model whose file had no usable hierarchy has a flat one made from its altLocs, so
+// there this is colouring by altLoc.
 void
 molecule_class_info_t::make_colour_by_altloc_bonds() {
 
    // the (draw_hydrogens_flag != 0) is deliberate: draw_hydrogens_flag is an int, and
    // passing it as one makes this call ambiguous against the (asc, imol, int, int, ...)
    // constructor. An explicit bool picks the bond_representation_type overload cleanly.
+   // Carbons are coloured by heterogeneity node, which for a synthesised
+   // hierarchy is the altLoc.
    Bond_lines_container bonds(atom_sel, imol_no, Bond_lines_container::COLOUR_BY_ALTLOC_MODE,
-                              (draw_hydrogens_flag != 0));
+                              (draw_hydrogens_flag != 0), heterogeneity_node_order());
    bonds_box.clear_up();
    bonds_box = bonds.make_graphical_bonds_no_thinning();
    bonds_box_type = coot::COLOUR_BY_ALTLOC_BONDS;
+   apply_heterogeneity_visibility();
 
    if (graphics_info_t::glarea)
       graphics_info_t::graphics_draw();
@@ -6943,10 +6950,9 @@ molecule_class_info_t::save_coordinates(const std::string filename,
       // written file keeps every category Bandicoot does not regenerate.
       // Null for a molecule that did not come from mmCIF; the writer then
       // synthesises one.
-      ierr = write_atom_selection_file(atom_sel, filename, write_as_cif, bz,
+      ierr = write_atom_selection_file(model_for_io(), filename, write_as_cif, bz,
                                        save_hydrogens, save_aniso_records,
-                                       save_conect_records, mmcif_doc.get(),
-                                       het_hierarchy.get());
+                                       save_conect_records);
    }
 
    if (ierr) {
@@ -7270,8 +7276,8 @@ molecule_class_info_t::write_coordinates_for_state(const std::string &file_name,
       std::pair<int, std::string> r = write_shelx_ins_file(file_name);
       return r.first == 1;
    }
-   int istat = write_atom_selection_file(atom_sel, file_name, as_cif, mmdb::io::GZM_NONE,
-                                         1, 1, 0, mmcif_doc.get(), het_hierarchy.get());
+   int istat = write_atom_selection_file(model_for_io(), file_name, as_cif, mmdb::io::GZM_NONE,
+                                         1, 1, 0);
    return istat == 0;
 }
 
@@ -7421,8 +7427,8 @@ molecule_class_info_t::make_backup() { // changes history details
                // preserving writer. This matters more than the save path does:
                // Undo re-reads the backup, so anything the backup drops is
                // lost from the live session, not just from a file on disk.
-               istat = write_atom_selection_file(atom_sel, backup_file_name, write_as_cif, gz,
-                                                 1, 1, 0, mmcif_doc.get(), het_hierarchy.get());
+               istat = write_atom_selection_file(model_for_io(), backup_file_name, write_as_cif, gz,
+                                                 1, 1, 0);
 
                // write_atom_selection_file() returns 0 on success, non-zero on
                // failure (mmdb::Error_CantOpenFile is 15).
@@ -8087,28 +8093,152 @@ molecule_class_info_t::store_refmac_phase_params(const std::string &phi,
 
 
 void
-molecule_class_info_t::attach_heterogeneity_hierarchy(const coot::mmcif_document_t *doc,
-                                                      const std::string &file_name) {
+molecule_class_info_t::install_read_model(const coot::model_t &m,
+                                          const std::string &file_name) {
 
-   het_hierarchy.reset();
-   het_hierarchy_problems.clear();
-   coot::heterogeneity::hierarchy_t h =
-      coot::heterogeneity::hierarchy_for_model(doc, atom_sel.mol, &het_hierarchy_problems);
+   het_hierarchy = m.hierarchy;
+   het_hierarchy_problems = m.hierarchy_problems;
    if (! het_hierarchy_problems.empty()) {
       std::cout << "WARNING:: the heterogeneity hierarchy of " << file_name
-                << " cannot be used; the model is loaded without it:" << std::endl;
+                << " cannot be used:" << std::endl;
       for (const std::string &p : het_hierarchy_problems)
          std::cout << "WARNING::    " << p << std::endl;
-   } else if (! h.empty()) {
-      std::cout << "INFO:: heterogeneity hierarchy read: " << h.nodes.size() << " nodes, "
-                << h.rules.size() << " coexistence rules" << std::endl;
-      het_hierarchy = std::make_shared<coot::heterogeneity::hierarchy_t>(h);
+   } else if (het_hierarchy.origin == coot::heterogeneity::hierarchy_t::origin_t::from_file) {
+      std::cout << "INFO:: heterogeneity hierarchy read: " << het_hierarchy.nodes.size() << " nodes, "
+                << het_hierarchy.rules.size() << " coexistence rules" << std::endl;
    }
+}
+
+coot::model_t
+molecule_class_info_t::model_for_io() {
+   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   coot::model_t m;
+   m.atom_sel = atom_sel;
+   m.doc = mmcif_doc;
+   m.hierarchy = het_hierarchy;
+   m.hierarchy_problems = het_hierarchy_problems;
+   return m;
+}
+
+std::vector<std::string>
+molecule_class_info_t::heterogeneity_node_order() {
+   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   return coot::heterogeneity::node_order(het_hierarchy);
+}
+
+coot::colour_t
+molecule_class_info_t::heterogeneity_node_colour(int index_in_order) {
+   return get_bond_colour_for_altloc_mode(coot::ALTLOC_COLOUR_INDEX_BASE + index_in_order,
+                                          graphics_info_t::background_is_black_p());
+}
+
+std::map<std::string, int>
+molecule_class_info_t::heterogeneity_atom_counts() {
+   std::map<std::string, int> counts;
+   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   for (int i = 0; h > 0 && i < atom_sel.n_selected_atoms; i++) {
+      std::string id = coot::heterogeneity::atom_id(atom_sel.atom_selection[i], h);
+      if (! id.empty()) counts[id]++;
+   }
+   return counts;
+}
+
+void
+molecule_class_info_t::set_heterogeneity_selection(const std::string &node, bool include_children) {
+   if (node == het_selected_node && include_children == het_include_children) return;
+   het_selected_node = node;
+   het_include_children = include_children;
+   make_bonds_type_checked();
+   graphics_info_t::graphics_draw();
+}
+
+namespace {
+
+   template <class T>
+   int keep_if(T *items, int n, std::function<bool(const T &)> keep) {
+      int k = 0;
+      for (int i = 0; i < n; i++)
+         if (keep(items[i])) {
+            if (k != i) items[k] = items[i];
+            k++;
+         }
+      return k;
+   }
+}
+
+void
+molecule_class_info_t::apply_heterogeneity_visibility() {
+
+   if (het_selected_node.empty() || ! atom_sel.mol) return;
+   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   std::set<std::string> shown =
+      coot::heterogeneity::visible_nodes(het_hierarchy, het_selected_node, het_include_children);
+   int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   if (h <= 0) return;
+
+   // by the atom index the bonds carry; an atom with no id stays visible
+   std::set<int> hidden;
+   for (int i = 0; i < atom_sel.n_selected_atoms; i++) {
+      mmdb::Atom *at = atom_sel.atom_selection[i];
+      std::string id = coot::heterogeneity::atom_id(at, h);
+      if (id.empty() || shown.count(id)) continue;
+      int idx = i;
+      if (atom_sel.UDDAtomIndexHandle >= 0) {
+         int v = -1;
+         if (at->GetUDData(atom_sel.UDDAtomIndexHandle, v) == mmdb::UDDATA_Ok) idx = v;
+      }
+      hidden.insert(idx);
+   }
+   if (hidden.empty()) return;
+
+   auto is_hidden = [&hidden] (int idx) { return idx >= 0 && hidden.count(idx) > 0; };
+
+   // a bond goes if either end is hidden
+   for (int icol = 0; icol < bonds_box.num_colours; icol++) {
+      graphical_bonds_lines_list<graphics_line_t> &ll = bonds_box.bonds_[icol];
+      if (! ll.pair_list) continue;
+      ll.num_lines = keep_if<graphics_line_t>(ll.pair_list, ll.num_lines,
+                                               [&] (const graphics_line_t &l) {
+         return ! is_hidden(l.atom_index_1) && ! is_hidden(l.atom_index_2);
+      });
+   }
+
+   if (bonds_box.atom_centres_) {
+      int k = 0;
+      for (int i = 0; i < bonds_box.n_atom_centres_; i++)
+         if (! is_hidden(bonds_box.atom_centres_[i].atom_index)) {
+            bonds_box.atom_centres_[k] = bonds_box.atom_centres_[i];
+            if (bonds_box.atom_centres_colour_)
+               bonds_box.atom_centres_colour_[k] = bonds_box.atom_centres_colour_[i];
+            k++;
+         }
+      bonds_box.n_atom_centres_ = k;
+   }
+
+   for (int icol = 0; bonds_box.consolidated_atom_centres && icol < bonds_box.n_consolidated_atom_centres; icol++) {
+      graphical_bonds_points_list<graphical_bonds_atom_info_t> &pl = bonds_box.consolidated_atom_centres[icol];
+      if (! pl.points) continue;
+      unsigned int n = keep_if<graphical_bonds_atom_info_t>(pl.points, int(pl.num_points),
+                                                            [&] (const graphical_bonds_atom_info_t &a) {
+         return ! is_hidden(a.atom_index);
+      });
+      pl.num_points = n;
+      if (pl.current_count > n) pl.current_count = n;
+   }
+}
+
+void
+molecule_class_info_t::adopt_model_data(const coot::model_t &m) {
+   if (m.doc)
+      mmcif_doc = m.doc;
+   het_hierarchy = m.hierarchy;
+   het_hierarchy_problems = m.hierarchy_problems;
 }
 
 bool
 molecule_class_info_t::backup_as_mmcif() const {
-   return coot::is_mmcif_filename(name_) || het_hierarchy != nullptr;
+   return coot::is_mmcif_filename(name_) || het_hierarchy.should_write();
 }
 
 
@@ -8125,7 +8255,7 @@ molecule_class_info_t::write_pdb_file(const std::string &filename) {
       } else {
          mmdb::byte bz = mmdb::io::GZM_NONE;
          // err = write_atom_selection_file(atom_sel, filename, bz);
-         if (het_hierarchy)
+         if (het_hierarchy.should_write())
             std::cout << "WARNING:: " << filename << " is written in PDB format, which cannot "
                       << "hold the heterogeneity hierarchy: it is not in the file" << std::endl;
          err = coot::write_coords_pdb(atom_sel.mol, filename);
@@ -8154,10 +8284,9 @@ molecule_class_info_t::write_cif_file(const std::string &filename) {
       // It now goes through the SAME writer as the save and backup paths,
       // retained document and all. remove_wrong_cis_peptides() is not lost in
       // the move: write_atom_selection_file() calls it too, on entry.
-      err = write_atom_selection_file(atom_sel, filename, true /* as mmCIF */, bz,
+      err = write_atom_selection_file(model_for_io(), filename, true /* as mmCIF */, bz,
                                       1 /* hydrogens */, 1 /* aniso */,
-                                      0 /* conect: PDB-only */, mmcif_doc.get(),
-                                      het_hierarchy.get());
+                                      0 /* conect: PDB-only */);
    }
    return err;
 }

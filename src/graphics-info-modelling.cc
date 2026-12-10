@@ -405,16 +405,16 @@ graphics_info_t::copy_model_molecule(int imol) {
    if (is_valid_model_molecule(imol)) { 
       graphics_info_t g;
       int new_mol_number = graphics_info_t::create_molecule();
-      mmdb::Manager *m = graphics_info_t::molecules[imol].atom_sel.mol;
-      mmdb::Manager *n = new mmdb::Manager;
-      n->Copy(m, mmdb::MMDBFCM_All);
-      atom_selection_container_t asc = make_asc(n);
+      // the copy keeps the document and the heterogeneity scheme too
+      coot::model_t copy = coot::copy_model(graphics_info_t::molecules[imol].model_for_io());
+      atom_selection_container_t asc = copy.atom_sel;
       std::string label = "Copy_of_";
       label += graphics_info_t::molecules[imol].name_;
       const std::vector<coot::ghost_molecule_display_t> &ghosts = g.molecules[imol].NCS_ghosts();
       bool shelx_flag = g.molecules[imol].is_from_shelx_ins();
       g.molecules[new_mol_number].install_model_with_ghosts(new_mol_number, asc, g.Geom_p(), label, 1, ghosts,
                                                             shelx_flag, false, false);
+      g.molecules[new_mol_number].adopt_model_data(copy);
       update_go_to_atom_window_on_new_mol();
       iret = new_mol_number;
    }

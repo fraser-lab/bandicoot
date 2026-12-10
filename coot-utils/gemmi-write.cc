@@ -12,6 +12,7 @@
 #include "mmcif-document.hh"
 #include "gemmi-header.hh"   // the PDB-header -> mmCIF carry-over
 #include "heterogeneity-hierarchy.hh"
+#include "model-bundle.hh"
 
 #include <gemmi/mmdb.hpp>       // copy_from_mmdb
 #include <gemmi/to_mmcif.hpp>   // update_mmcif_block, make_mmcif_document
@@ -295,18 +296,19 @@ static void restore_atom_extra_columns(const coot::mmcif_document_t *doc,
 }
 
 
-// The heterogeneity scheme comes from the molecule, not from the retained
+// The heterogeneity scheme comes from the model, not from the retained
 // document: the categories the document holds are replaced, or removed when
-// the molecule has no scheme.
+// the scheme is not one to write.
 //
 // A failure to match the regenerated rows to atoms fails the write. Writing
 // the scheme without its per-atom column would produce a file that looks
 // complete and is not.
 static bool write_heterogeneity(mmdb::Manager *mol,
-                                const coot::heterogeneity::hierarchy_t *hierarchy,
+                                const coot::heterogeneity::hierarchy_t &hierarchy,
                                 gemmi::cif::Block &block, std::string *message) {
-   coot::heterogeneity::write_hierarchy(hierarchy, block);
-   if (! hierarchy || hierarchy->empty()) return true;
+   const bool write = hierarchy.should_write() && ! hierarchy.empty();
+   coot::heterogeneity::write_hierarchy(write ? &hierarchy : nullptr, block);
+   if (! write) return true;
    return coot::heterogeneity::write_atom_ids(mol, block, message);
 }
 
@@ -523,11 +525,13 @@ static bool write_doc(const gemmi::cif::Document &doc, const std::string &file_n
 
 
 bool
-coot::write_coords_with_gemmi(mmdb::Manager *mol,
+coot::write_coords_with_gemmi(const coot::model_t &model,
                               const std::string &file_name,
-                              const coot::mmcif_document_t *doc,
-                              const coot::heterogeneity::hierarchy_t *hierarchy,
                               std::string *message) {
+
+   mmdb::Manager *mol = model.atom_sel.mol;
+   const coot::mmcif_document_t *doc = model.doc.get();
+   const coot::heterogeneity::hierarchy_t &hierarchy = model.hierarchy;
 
    if (! mol) {
       if (message) *message = "no molecule";

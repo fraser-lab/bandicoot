@@ -829,26 +829,31 @@ void set_convert_to_v2_atom_names(short int state) {
 
 
 
-// The model was loaded without its heterogeneity hierarchy, which could not
-// be used (the reasons are on stdout). Asked after the read, as nomenclature
-// errors are: keep the model without it, or cancel the load.
+// The file's heterogeneity hierarchy could not be used (the reasons are on
+// stdout), so the model was loaded with a synthesised flat one. Asked after
+// the read, as nomenclature errors are: keep the model, or cancel the load.
 static void unusable_heterogeneity_hierarchy(int imol, const std::string &file_name) {
 
+   const char *loaded = "Model loaded with no hierarchical heterogeneity information.";
    std::string fn = coot::util::file_name_non_directory(file_name);
 #ifdef BANDICOOT_UI_WX
    if (graphics_info_t::use_graphics_interface_flag &&
        graphics_info_t::heterogeneity_errors_mode == 0) {
       std::string q = "The heterogeneity hierarchy in " + fn + " cannot be used.";
-      bandicoot_wx_timeout_add(1, [imol, q]() {
+      bandicoot_wx_timeout_add(1, [imol, q, loaded]() {
          if (is_valid_model_molecule(imol))
-            bandicoot_wx_ask(q, "Load Without Hierarchy", "Cancel", [imol](bool load) {
-               if (! load && is_valid_model_molecule(imol)) close_molecule(imol);
+            bandicoot_wx_ask(q, "Load Anyway", "Cancel", [imol, loaded](bool load) {
+               if (load)
+                  std::cout << loaded << std::endl;
+               else if (is_valid_model_molecule(imol))
+                  close_molecule(imol);
             });
          return false;
       });
       return;
    }
 #endif
+   std::cout << loaded << std::endl;
    graphics_info_t g;
    g.add_status_bar_text("Molecule " + std::to_string(imol) + " loaded without the heterogeneity hierarchy in "
                          + fn + ", which cannot be used");

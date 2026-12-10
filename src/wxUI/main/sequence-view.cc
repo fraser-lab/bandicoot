@@ -11,6 +11,7 @@
 #include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
+#include <wx/tglbtn.h>
 
 #include <algorithm>
 #include <map>
@@ -71,6 +72,11 @@ public:
    std::function<void(const std::string &chain, int resno, const std::string &ins)> on_click;
    std::function<void()> on_close;
 
+   void set_show_states(bool on) {
+      show_states = on;
+      Refresh();
+   }
+
    void set_sequence(const bandicoot_sequence &seq) {
       // keep the highlight on the same residue if it is still there
       std::string hl_chain, hl_ins;
@@ -128,6 +134,7 @@ private:
    std::vector<std::map<int, int>> by_column;  // per row: column -> residue index
    Cell hover, highlight;
    wxFont font;
+   bool show_states = true;
 
    const bandicoot_seq_residue &residue(const Cell &c) const {
       return rows[c.row].residues[by_column[c.row].at(c.column)];
@@ -230,6 +237,19 @@ private:
          return wxRect(column_centre(c.column) - 4 - o.x, row_top(c.row) - o.y, 9, row_height);
       };
       dc.SetPen(*wxTRANSPARENT_PEN);
+      // the chosen state's residues, in a pale tint of their node's colour
+      for (int r = 0; show_states && r < int(rows.size()); r++) {
+         int top = row_top(r) - o.y;
+         if (top + row_height < 0 || top > client.y) continue;
+         auto it = by_column[r].lower_bound(first);
+         for (; it != by_column[r].end() && it->first <= last; ++it) {
+            const bandicoot_seq_residue &res = rows[r].residues[it->second];
+            if (! res.in_state) continue;
+            dc.SetBrush(wxBrush(wxColour((res.state_red + 255) / 2, (res.state_green + 255) / 2,
+                                         (res.state_blue + 255) / 2)));
+            dc.DrawRectangle(cell_rect({ r, it->first }));
+         }
+      }
       if (highlight.valid()) {
          dc.SetBrush(wxBrush(highlight_fill));
          dc.DrawRectangle(cell_rect(highlight));
@@ -291,6 +311,9 @@ private:
    }
 };
 
+// shared by every view, so a new one opens as the last was left
+bool SequenceView::show_states = true;
+
 SequenceView::SequenceView(wxWindow *parent, int imol_in, bool docked, const Hooks &h)
    : wxPanel(parent), imol(imol_in), hooks(h) {
 
@@ -298,8 +321,15 @@ SequenceView::SequenceView(wxWindow *parent, int imol_in, bool docked, const Hoo
 
    title = new wxStaticText(this, wxID_ANY, wxEmptyString);
    BevelButton *dock = new BevelButton(this, wxID_ANY, docked ? "Undock" : "Dock");
+   BevelButton *states = new BevelButton(this, wxID_ANY, "Alt. Conf.");
+   states->set_toggle(true);
+   states->set_on(show_states);
    BevelButton *close = new BevelButton(this, wxID_ANY, "Close");
-   for (BevelButton *b : { dock, close }) b->SetMinSize(wxSize(72, 22));
+   for (BevelButton *b : { dock, states, close }) b->SetMinSize(wxSize(72, 22));
+   states->Bind(wxEVT_TOGGLEBUTTON, [this, states](wxCommandEvent &) {
+      show_states = states->is_on();
+      canvas->set_show_states(show_states);
+   });
    // once the click is done: either can destroy this panel
    dock->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) {
       CallAfter([this]() { if (hooks.toggle_docked) hooks.toggle_docked(); });
@@ -313,9 +343,11 @@ SequenceView::SequenceView(wxWindow *parent, int imol_in, bool docked, const Hoo
    top->Add(title, 0, wxALIGN_CENTER_VERTICAL);
    top->AddStretchSpacer();
    top->Add(dock, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
+   top->Add(states, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
    top->Add(close, 0, wxALIGN_CENTER_VERTICAL);
 
    canvas = new SequenceCanvas(this);
+   canvas->set_show_states(show_states);
    canvas->on_click = [this](const std::string &chain, int resno, const std::string &ins) {
       bandicoot_core_sequence_view_centre(imol, chain, resno, ins);
    };

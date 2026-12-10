@@ -37,26 +37,20 @@ centre_of_molecule(atom_selection_container_t SelAtom);
 namespace coot {
    // BANDICOOT v0.2 (Phase 3): forward declaration only -- the definition is
    // in coot-utils/mmcif-document.hh, the one header that includes gemmi.
-   struct mmcif_document_t;
-   namespace heterogeneity { struct hierarchy_t; }
+   struct model_t;
 }
 
-//! \param mmcif_doc the document this molecule was read from, when it came
-//!        from an mmCIF file. Supplying it is what lets the mmCIF branch
-//!        preserve every category Bandicoot does not regenerate; without it
-//!        the writer synthesises a thinner document. Ignored for PDB output.
-//! \param hierarchy the molecule's heterogeneity scheme, or nullptr if it has
-//!        none; with nullptr an mmCIF is written without one. PDB output
-//!        cannot hold it, which is reported on stdout.
-int write_atom_selection_file(atom_selection_container_t asc,
+//! Write \a model: its atoms, and for mmCIF also what it carries besides
+//! them (see coot::model_t). The model's document is what lets the mmCIF
+//! branch preserve every category Bandicoot does not regenerate; a model
+//! with none gets a thinner, synthesised one. PDB output holds the atoms only.
+int write_atom_selection_file(const coot::model_t &model,
 			      const std::string &filename,
 			      bool write_as_cif_flag,
 			      mmdb::byte gz,
 			      bool write_hydrogens = 1,  // optional arg
 			      bool write_aniso_records = 1,  // optional arg
-			      bool write_conect_records = 0,  // optional arg
-			      const coot::mmcif_document_t *mmcif_doc = nullptr,
-			      const coot::heterogeneity::hierarchy_t *hierarchy = nullptr);
+			      bool write_conect_records = 0);  // optional arg
 
 class access_mol : public mmdb::Manager {
  public:

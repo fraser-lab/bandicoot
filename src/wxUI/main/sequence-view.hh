@@ -5,7 +5,9 @@
 // columns; an inserted residue takes a column after its number), coloured by
 // secondary structure, between residue-number rulers. Pointing at a residue
 // names it; clicking centres on it; the current residue is boxed in orange.
-// The chain names stay in view while the rows scroll sideways.
+// The chain names stay in view while the rows scroll sideways. With Alt.
+// Conf. on, the residues of the state chosen in the Heterogeneity Hierarchy
+// window are shaded in their node's colour.
 //
 // The same panel serves docked (above the surface) and in a window of its
 // own; its owner moves it between the two.
@@ -43,6 +45,7 @@ public:
    int height_for_rows(int n) const;
 
 private:
+   static bool show_states;   // Alt. Conf.
    int imol;
    Hooks hooks;
    wxStaticText *title;

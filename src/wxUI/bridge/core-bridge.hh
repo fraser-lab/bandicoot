@@ -648,6 +648,28 @@ void bandicoot_core_set_heterogeneity_errors(int mode);
 // Would saving with this request lose the model's heterogeneity hierarchy
 // (a PDB file cannot hold one)?
 bool bandicoot_core_save_coords_loses_hierarchy(const bandicoot_save_coords &request);
+
+// Draw > Heterogeneity Hierarchy: a model's heterogeneity scheme.
+struct bandicoot_het_node {
+   std::string id, name, parent, details;  // parent "" for a root
+   int n_atoms = 0;
+   float r = 0, g = 0, b = 0;   // its carbon colour under Colour by Alt. Conf.
+};
+struct bandicoot_het_rule {
+   std::string id, rule, node, description;
+   std::vector<std::string> nodes;  // the nodes the rule names besides node
+};
+struct bandicoot_heterogeneity {
+   bool from_file = false;       // else synthesised from the altLocs
+   bool edited = false;
+   std::vector<std::string> problems;  // why the file's scheme was not used
+   std::vector<bandicoot_het_node> nodes;  // tree order
+   std::vector<bandicoot_het_rule> rules;
+   std::string selected;         // the state shown, "" for all
+   bool include_children = true;
+};
+bandicoot_heterogeneity bandicoot_core_heterogeneity(int imol);
+void bandicoot_core_set_heterogeneity_selection(int imol, const std::string &node, bool include_children);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues
@@ -657,6 +679,10 @@ struct bandicoot_seq_residue {
    std::string ins_code, res_name;
    char letter;                        // '~' for water
    unsigned char red, green, blue;     // by secondary structure
+   // in the state chosen in the Heterogeneity Hierarchy window (that node,
+   // and its descendants when they are included), in its node's colour
+   bool in_state = false;
+   unsigned char state_red = 0, state_green = 0, state_blue = 0;
 };
 struct bandicoot_seq_chain {
    std::string chain_id;

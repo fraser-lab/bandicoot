@@ -34,12 +34,11 @@ namespace coot {
 
    // Forward declaration only -- see mmcif-document.hh, the one gemmi-aware
    // header.
-   struct mmcif_document_t;
-   namespace heterogeneity { struct hierarchy_t; }
+   struct model_t;
 
-   //! Write \a mol to \a file_name as mmCIF, through gemmi.
+   //! Write the atoms of \a model to \a file_name as mmCIF, through gemmi.
    //
-   //! \param doc the document this molecule was read from, or nullptr. When
+   //! model.doc is the document the model was read from, or null. When
    //!        given, every category Bandicoot does not regenerate is carried
    //!        through from it untouched -- that is the whole point. When null
    //!        (a molecule built de novo, or read from PDB and now being saved
@@ -55,7 +54,7 @@ namespace coot {
    //! this replaced. Note the failure may leave a partial file behind, since
    //! the write can fail after the output is opened.
    //!
-   //! NOTE \a doc is NOT modified. A COPY of it is updated and written, so the
+   //! NOTE model.doc is NOT modified. A COPY of it is updated and written, so the
    //! molecule's retained document keeps its read-time content -- in particular
    //! it stays free of _atom_site, which is what makes "wrote the stale
    //! coordinates" an unwritable bug (see mmcif-document.hh).
@@ -71,19 +70,16 @@ namespace coot {
    //! symmetry mate wants -- it is an exact duplicate of its parent differing
    //! only in coordinates, so it should carry the parent's metadata rather than
    //! the thin synthesised document that passing nullptr would give it.
-   //! \a doc is const BECAUSE the writer copies it. That is not decoration: it
+   //! The document is const BECAUSE the writer copies it. That is not decoration: it
    //! makes "a write mutated another molecule's retained document" a compile
    //! error rather than something to be careful about -- which matters now that
    //! saving a symmetry mate deliberately passes its PARENT's document.
    //!
-   //! \param hierarchy the molecule's heterogeneity scheme, or nullptr if it
-   //!        has none. It is written from here, never passed through from
-   //!        \a doc: with nullptr the file has no hierarchy, whatever \a doc
-   //!        held.
-   bool write_coords_with_gemmi(mmdb::Manager *mol,
+   //! model.hierarchy is written from the model, never passed through from
+   //! the document, and only when it should be written (see hierarchy_t);
+   //! otherwise the file has none, whatever the document held.
+   bool write_coords_with_gemmi(const model_t &model,
                                 const std::string &file_name,
-                                const mmcif_document_t *doc,
-                                const heterogeneity::hierarchy_t *hierarchy,
                                 std::string *message = nullptr);
 }
 
