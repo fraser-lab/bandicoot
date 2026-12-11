@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -732,4 +733,313 @@ void
 coot::heterogeneity::sync_flat(hierarchy_t &h, mmdb::Manager *mol) {
    if (h.origin != hierarchy_t::origin_t::synthesised || h.edited) return;
    h = make_flat(mol);
+}
+
+// ---------------------------------------------------------------- editing
+
+namespace {
+
+   coot::heterogeneity::cif_value_t text_value(const std::string &s) {
+      coot::heterogeneity::cif_value_t v; v.text = s; return v;
+   }
+   coot::heterogeneity::cif_value_t null_of(char kind) {
+      coot::heterogeneity::cif_value_t v; v.null_kind = kind; return v;
+   }
+
+   std::string join_ids(const std::vector<std::string> &ids) {
+      std::string list;
+      for (const std::string &id : ids)
+         list += (list.empty() ? "" : std::string(1, id_list_separator)) + id;
+      return list;
+   }
+
+   coot::heterogeneity::node_t *find_node(coot::heterogeneity::hierarchy_t &h, const std::string &id) {
+      for (coot::heterogeneity::node_t &n : h.nodes)
+         if (! n.id.is_null() && n.id.text == id) return &n;
+      return nullptr;
+   }
+
+   std::string root_id(const coot::heterogeneity::hierarchy_t &h) {
+      for (const coot::heterogeneity::node_t &n : h.nodes)
+         if (n.is_root() && ! n.id.is_null()) return n.id.text;
+      return std::string();
+   }
+}
+
+std::string
+coot::heterogeneity::parent_of(const hierarchy_t &h, const std::string &id) {
+   for (const node_t &n : h.nodes)
+      if (! n.id.is_null() && n.id.text == id)
+         return n.is_root() ? std::string() : n.parent.text;
+   return std::string();
+}
+
+std::set<std::string>
+coot::heterogeneity::subtree(const hierarchy_t &h, const std::string &id) {
+   std::set<std::string> s;
+   if (! h.has_node(id)) return s;
+   std::vector<std::string> todo(1, id);
+   while (! todo.empty()) {
+      std::string at = todo.back();
+      todo.pop_back();
+      if (! s.insert(at).second) continue;
+      for (const node_t &n : h.nodes)
+         if (! n.is_root() && ! n.id.is_null() && n.parent.text == at)
+            todo.push_back(n.id.text);
+   }
+   return s;
+}
+
+void
+coot::heterogeneity::set_atom_id(mmdb::Manager *mol, mmdb::Atom *at, const std::string &id) {
+   if (! mol || ! at) return;
+   at->PutUDData(register_handle(mol), id.c_str());
+}
+
+std::map<std::string, int>
+coot::heterogeneity::atom_counts(mmdb::Manager *mol) {
+   std::map<std::string, int> counts;
+   int handle = atom_id_handle(mol);
+   if (handle <= 0) return counts;
+   for (mmdb::Atom *at : atoms_in_order(mol)) {
+      std::string id = atom_id(at, handle);
+      if (! id.empty()) counts[id]++;
+   }
+   return counts;
+}
+
+void
+coot::heterogeneity::logic_sweep(hierarchy_t &h) {
+
+   std::vector<rule_t> rules;
+   std::vector<std::string> order = node_order(h);
+   for (const std::string &id : order) {
+      std::string parent = parent_of(h, id);
+      if (parent.empty()) continue;
+      // the siblings after this one, in the order the tree lists them
+      std::vector<std::string> excluded;
+      bool after = false;
+      for (const std::string &other : order) {
+         if (other == id) { after = true; continue; }
+         if (! after || parent_of(h, other) != parent) continue;
+         for (const std::string &s : node_order(h))
+            if (subtree(h, other).count(s)) excluded.push_back(s);
+      }
+      if (excluded.empty()) continue;
+      rule_t r;
+      r.id = text_value(std::to_string(rules.size() + 1));
+      r.rule = text_value(rule_not);
+      r.heterogeneity_id = text_value(id);
+      r.ids = excluded;
+      r.heterogeneity_ids = text_value(join_ids(excluded));
+      r.description = null_of('?');
+      rules.push_back(r);
+   }
+   h.rules = rules;
+   h.rules_as_pairs = false;
+   h.logic_hand_edited = false;
+   h.edited = true;
+}
+
+std::vector<std::string>
+coot::heterogeneity::free_ids(const hierarchy_t &h) {
+   std::vector<std::string> v;
+   for (char c = 'A'; c <= 'Z'; c++) {
+      std::string id(1, c);
+      if (! h.has_node(id)) v.push_back(id);
+   }
+   return v;
+}
+
+void
+coot::heterogeneity::add_node(hierarchy_t &h, const std::string &id, const std::string &parent) {
+   node_t n;
+   n.id = text_value(id);
+   n.name = text_value("alt_conf_" + id);
+   n.parent = parent.empty() ? null_of('.') : text_value(parent);
+   n.details = null_of('?');
+   h.nodes.push_back(n);
+   h.edited = true;
+}
+
+std::string
+coot::heterogeneity::add_child(hierarchy_t &h, const std::string &parent) {
+   if (! h.has_node(parent)) return std::string();
+   std::vector<std::string> ids = free_ids(h);
+   if (ids.empty()) return std::string();
+   add_node(h, ids.front(), parent);
+   logic_sweep(h);
+   return ids.front();
+}
+
+bool
+coot::heterogeneity::connect(hierarchy_t &h, const std::string &parent, const std::string &child,
+                             std::string *why) {
+   node_t *c = find_node(h, child);
+   if (! c || ! h.has_node(parent)) {
+      if (why) *why = "unknown node";
+      return false;
+   }
+   if (c->is_root()) {
+      if (why) *why = "node " + child + " is the root and cannot be moved";
+      return false;
+   }
+   if (subtree(h, child).count(parent)) {
+      if (why) *why = "node " + parent + " is " + (parent == child ? "the same node" : "below node " + child);
+      return false;
+   }
+   c->parent = text_value(parent);
+   logic_sweep(h);
+   return true;
+}
+
+bool
+coot::heterogeneity::erase(hierarchy_t &h, mmdb::Manager *mol, const std::string &id,
+                           bool with_children, std::string *why) {
+   node_t *n = find_node(h, id);
+   if (! n) { if (why) *why = "unknown node"; return false; }
+   if (n->is_root()) { if (why) *why = "node " + id + " is the root"; return false; }
+   std::set<std::string> going = with_children ? subtree(h, id) : std::set<std::string>{ id };
+   std::map<std::string, int> counts = atom_counts(mol);
+   for (const std::string &g : going)
+      if (counts[g] > 0) {
+         if (why) *why = "node " + g + " has " + std::to_string(counts[g]) + " atoms";
+         return false;
+      }
+   std::string parent = n->parent.text;
+   std::vector<node_t> kept;
+   for (const node_t &k : h.nodes) {
+      if (! k.id.is_null() && going.count(k.id.text)) continue;
+      kept.push_back(k);
+      if (! kept.back().is_root() && kept.back().parent.text == id)
+         kept.back().parent = text_value(parent);
+   }
+   h.nodes = kept;
+   logic_sweep(h);
+   return true;
+}
+
+bool
+coot::heterogeneity::rename(hierarchy_t &h, mmdb::Manager *mol, const std::string &from,
+                            const std::string &to, std::string *why) {
+   node_t *n = find_node(h, from);
+   if (! n) { if (why) *why = "unknown node"; return false; }
+   if (n->is_root()) { if (why) *why = "node " + from + " is the root"; return false; }
+   if (to.empty() || h.has_node(to)) { if (why) *why = "node " + to + " is in use"; return false; }
+   n->id = text_value(to);
+   for (node_t &k : h.nodes)
+      if (! k.is_root() && k.parent.text == from) k.parent = text_value(to);
+   for (rule_t &r : h.rules) {
+      if (! r.heterogeneity_id.is_null() && r.heterogeneity_id.text == from)
+         r.heterogeneity_id = text_value(to);
+      bool changed = false;
+      for (std::string &i : r.ids)
+         if (i == from) { i = to; changed = true; }
+      if (changed) r.heterogeneity_ids = text_value(join_ids(r.ids));
+   }
+   int handle = atom_id_handle(mol);
+   for (mmdb::Atom *at : atoms_in_order(mol))
+      if (atom_id(at, handle) == from) at->PutUDData(handle, to.c_str());
+   h.edited = true;
+   return true;
+}
+
+void
+coot::heterogeneity::set_node_text(hierarchy_t &h, const std::string &id, const std::string &field,
+                                   const std::string &value) {
+   node_t *n = find_node(h, id);
+   if (! n) return;
+   cif_value_t v = value.empty() ? null_of('?') : text_value(value);
+   if (field == "name") n->name = v;
+   else if (field == "details") n->details = v;
+   else return;
+   h.edited = true;
+}
+
+void
+coot::heterogeneity::set_node_logic(hierarchy_t &h, const std::string &id,
+                                    const std::vector<std::string> &excluded) {
+   std::vector<rule_t> kept;
+   int next = 0;
+   for (const rule_t &r : h.rules) {
+      if (! r.id.is_null()) next = std::max(next, std::atoi(r.id.text.c_str()));
+      if (! r.heterogeneity_id.is_null() && r.heterogeneity_id.text == id) continue;
+      kept.push_back(r);
+   }
+   if (! excluded.empty()) {
+      rule_t r;
+      r.id = text_value(std::to_string(next + 1));
+      r.rule = text_value(rule_not);
+      r.heterogeneity_id = text_value(id);
+      r.ids = excluded;
+      r.heterogeneity_ids = text_value(join_ids(excluded));
+      r.description = null_of('?');
+      kept.push_back(r);
+   }
+   h.rules = kept;
+   h.rules_as_pairs = false;
+   h.logic_hand_edited = true;
+   h.edited = true;
+}
+
+bool
+coot::heterogeneity::place_conformer(hierarchy_t &h, mmdb::Manager *mol,
+                                     const std::vector<mmdb::Atom *> &atoms,
+                                     const std::string &altloc, const std::string &parent) {
+   if (altloc.empty() || atoms.empty()) return false;
+   bool made = false;
+   if (! h.has_node(altloc)) {
+      add_node(h, altloc, h.has_node(parent) ? parent : root_id(h));
+      made = true;
+   }
+   for (mmdb::Atom *at : atoms) set_atom_id(mol, at, altloc);
+   h.edited = true;
+   return made;
+}
+
+void
+coot::heterogeneity::merge_conformer(hierarchy_t &h, mmdb::Manager *mol,
+                                     const std::vector<mmdb::Atom *> &atoms) {
+   int handle = atom_id_handle(mol);
+   for (mmdb::Atom *at : atoms) {
+      std::string up = parent_of(h, atom_id(at, handle));
+      if (! up.empty()) set_atom_id(mol, at, up);
+   }
+   if (! atoms.empty()) h.edited = true;
+}
+
+bool
+coot::heterogeneity::assign_missing_ids(hierarchy_t &h, mmdb::Manager *mol) {
+
+   int handle = atom_id_handle(mol);
+   std::vector<mmdb::Atom *> missing;
+   for (mmdb::Atom *at : atoms_in_order(mol))
+      if (atom_id(at, handle).empty()) missing.push_back(at);
+   if (missing.empty()) return false;
+
+   bool made = false;
+   std::string root = root_id(h);
+   for (mmdb::Atom *at : missing) {
+      std::string alt = at->altLoc;
+      std::string id;
+      // the node of a sibling of the same conformer
+      mmdb::Residue *res = at->residue;
+      mmdb::PPAtom r_atoms = nullptr;
+      int n = 0;
+      if (res) res->GetAtomTable(r_atoms, n);
+      for (int i = 0; i < n && id.empty(); i++)
+         if (r_atoms[i] && r_atoms[i] != at && alt == r_atoms[i]->altLoc)
+            id = atom_id(r_atoms[i], handle);
+      if (id.empty()) {
+         if (alt.empty()) {
+            id = root;
+         } else {
+            if (! h.has_node(alt)) { add_node(h, alt, root); made = true; }
+            id = alt;
+         }
+      }
+      if (! id.empty()) set_atom_id(mol, at, id);
+      handle = atom_id_handle(mol);
+   }
+   return made;
 }

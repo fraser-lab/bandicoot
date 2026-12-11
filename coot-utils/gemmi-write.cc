@@ -307,6 +307,16 @@ static bool write_heterogeneity(mmdb::Manager *mol,
                                 const coot::heterogeneity::hierarchy_t &hierarchy,
                                 gemmi::cif::Block &block, std::string *message) {
    const bool write = hierarchy.should_write() && ! hierarchy.empty();
+   if (write) {
+      // an edited scheme is checked again: a malformed one is not written
+      std::vector<std::string> problems = coot::heterogeneity::validate(hierarchy, mol);
+      if (! problems.empty()) {
+         for (const std::string &p : problems)
+            std::cout << "WARNING:: heterogeneity hierarchy not consistent: " << p << std::endl;
+         if (message) *message = "the heterogeneity hierarchy is not consistent: " + problems.front();
+         return false;
+      }
+   }
    coot::heterogeneity::write_hierarchy(write ? &hierarchy : nullptr, block);
    if (! write) return true;
    return coot::heterogeneity::write_atom_ids(mol, block, message);

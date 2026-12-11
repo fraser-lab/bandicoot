@@ -30,6 +30,7 @@
 #ifndef COOT_HETEROGENEITY_HIERARCHY_HH
 #define COOT_HETEROGENEITY_HIERARCHY_HH
 
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -77,8 +78,11 @@ namespace coot {
       struct hierarchy_t {
          enum class origin_t { synthesised, from_file };
          origin_t origin = origin_t::synthesised;
-         //! Set by an edit of the scheme itself (not by an edit of the atoms).
+         //! Set by an edit of the scheme, or of which node an atom belongs to.
          bool edited = false;
+         //! The logic was edited by hand since the last logic_sweep(), which
+         //! would replace it. Not written.
+         bool logic_hand_edited = false;
          bool should_write() const { return origin == origin_t::from_file || edited; }
 
          std::vector<node_t> nodes;
@@ -162,6 +166,81 @@ namespace coot {
       //! node when \a selected is empty or not a node of \a h.
       std::set<std::string> visible_nodes(const hierarchy_t &h, const std::string &selected,
                                           bool include_children);
+
+      //! The parent of node \a id, "" for a root or an unknown node.
+      std::string parent_of(const hierarchy_t &h, const std::string &id);
+
+      //! \a id and every node below it.
+      std::set<std::string> subtree(const hierarchy_t &h, const std::string &id);
+
+      //! Set the per-atom id of \a at (registering the id on \a mol if needed).
+      void set_atom_id(mmdb::Manager *mol, mmdb::Atom *at, const std::string &id);
+
+      //! The number of atoms of \a mol in each node.
+      std::map<std::string, int> atom_counts(mmdb::Manager *mol);
+
+      // ---- editing. Each marks \a h edited.
+
+      //! Replace the logic with what the tree implies: each node excludes the
+      //! siblings listed after it, and everything below them.
+      void logic_sweep(hierarchy_t &h);
+
+      //! A new node under \a parent, with the first letter A-Z not in use as
+      //! its id. Returns the id, or "" if \a parent is unknown or the letters
+      //! are used up. Followed by a logic sweep.
+      std::string add_child(hierarchy_t &h, const std::string &parent);
+
+      //! A new node \a id under \a parent (a root if \a parent is ""). No
+      //! sweep: the caller decides.
+      void add_node(hierarchy_t &h, const std::string &id, const std::string &parent);
+
+      //! Make \a child (and its subtree) a child of \a parent. Refuses (with
+      //! the reason in \a why) to move a root or to put a node under itself or
+      //! under its own subtree. Followed by a logic sweep.
+      bool connect(hierarchy_t &h, const std::string &parent, const std::string &child,
+                   std::string *why);
+
+      //! Remove node \a id. With \a with_children its subtree goes too;
+      //! otherwise its children move up to its parent. Refuses a root and any
+      //! node removed that has atoms. Followed by a logic sweep.
+      bool erase(hierarchy_t &h, mmdb::Manager *mol, const std::string &id,
+                 bool with_children, std::string *why);
+
+      //! Give node \a from the id \a to, in the tree, the logic and the atoms.
+      bool rename(hierarchy_t &h, mmdb::Manager *mol, const std::string &from,
+                  const std::string &to, std::string *why);
+
+      //! Letters A-Z not in use as node ids.
+      std::vector<std::string> free_ids(const hierarchy_t &h);
+
+      //! Set the name or details ("name", "details") of node \a id.
+      void set_node_text(hierarchy_t &h, const std::string &id, const std::string &field,
+                         const std::string &value);
+
+      //! Replace the rules of node \a id with one excluding \a excluded (none
+      //! when it is empty). Marks the logic hand-edited; no sweep.
+      void set_node_logic(hierarchy_t &h, const std::string &id,
+                          const std::vector<std::string> &excluded);
+
+      // ---- keeping the scheme in step with edits to the atoms
+
+      //! \a atoms are now conformer \a altloc: put them in the node of that
+      //! id, creating it under \a parent if there is none. Returns whether a
+      //! node was made (the caller then sweeps).
+      bool place_conformer(hierarchy_t &h, mmdb::Manager *mol,
+                           const std::vector<mmdb::Atom *> &atoms,
+                           const std::string &altloc, const std::string &parent);
+
+      //! \a atoms lost their altLoc (alt confs merged): move them to the
+      //! parent of their node.
+      void merge_conformer(hierarchy_t &h, mmdb::Manager *mol,
+                           const std::vector<mmdb::Atom *> &atoms);
+
+      //! Give every atom of \a mol that has no id one: that of an atom of the
+      //! same residue and altLoc if there is one, else for an altLoc the node
+      //! of that id (made under the root if missing), else the root. Returns
+      //! whether a node was made.
+      bool assign_missing_ids(hierarchy_t &h, mmdb::Manager *mol);
 
       //! Everything that makes \a h unusable with the atoms of \a mol.
       //
