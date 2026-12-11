@@ -65,6 +65,9 @@ bool bandicoot_wx_save_symmetry_coords(const coot::save_coords_options_t &opts,
 bool bandicoot_wx_residue_info(int imol, int atom_index);
 // And its Other Modelling Tools toggles (by Coot's widget name).
 void bandicoot_wx_release_tools_toggle(const std::string &widget);
+// And the Heterogeneity Hierarchy window's Assign to Node, when its pick ends
+// (picked: both atoms were picked).
+void bandicoot_wx_het_assign_done(bool picked);
 #endif
 
 void
@@ -77,6 +80,12 @@ graphics_info_t::clear_pending_picks() {
    in_terminal_residue_define = 0;
    in_rot_trans_object_define = 0;
    in_residue_info_define = 0;
+#ifdef BANDICOOT_UI_WX
+   if (in_het_assign_define) {
+      in_het_assign_define = 0;
+      bandicoot_wx_het_assign_done(false);
+   }
+#endif
    in_distance_define = 0;
    in_angle_define = 0;
    in_torsion_define = 0;
@@ -270,6 +279,7 @@ graphics_info_t::check_if_in_range_defines(GdkEventButton *event,
    check_if_in_user_defined_define(event);
    check_if_in_make_link_define(event);
    check_if_in_residue_info_define(event);
+   check_if_in_het_assign_define(event);
    iv += check_if_in_regularize_define(event);
    iv += check_if_in_refine_define(event);
    check_if_in_rot_trans_define(event); // iv += ? not currently.
@@ -374,6 +384,30 @@ graphics_info_t::check_if_in_make_link_define(GdkEventButton *event) {
    }
 }
 
+
+void
+graphics_info_t::check_if_in_het_assign_define(GdkEventButton *event) {
+
+   if (! in_het_assign_define) return;
+   pick_info naii = atom_pick(event);
+   if (naii.success != GL_TRUE) return;
+   if (naii.imol != het_assign_imol) {
+      std::cout << "WARNING:: Assign to Node: pick an atom of molecule " << het_assign_imol << std::endl;
+      return;
+   }
+   if (in_het_assign_define == 1) {
+      het_assign_atom_index_1 = naii.atom_index;
+      in_het_assign_define = 2;
+      return;
+   }
+   het_assign_atom_index_2 = naii.atom_index;
+   in_het_assign_define = 0;
+   normal_cursor();
+   pick_pending_flag = 0;
+#ifdef BANDICOOT_UI_WX
+   bandicoot_wx_het_assign_done(true);
+#endif
+}
 
 void
 graphics_info_t::check_if_in_residue_info_define(GdkEventButton *event) {

@@ -798,6 +798,10 @@ std::vector<std::vector<int> > graphics_info_t::torsion_general_contact_indices;
 
 //
 short int graphics_info_t::in_residue_info_define = 0;
+short int graphics_info_t::in_het_assign_define = 0;
+int graphics_info_t::het_assign_imol = -1;
+int graphics_info_t::het_assign_atom_index_1 = -1;
+int graphics_info_t::het_assign_atom_index_2 = -1;
 int graphics_info_t::residue_selection_flash_frames_number = 2; // was 3
 short int graphics_info_t::in_torsion_general_define = 0;
 
