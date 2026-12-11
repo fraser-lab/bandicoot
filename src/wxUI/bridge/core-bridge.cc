@@ -804,16 +804,55 @@ void bandicoot_core_het_set_node_logic(int imol, const std::string &id,
    if (molecule_class_info_t *m = het_model(imol)) m->heterogeneity_set_node_logic(id, excluded);
 }
 
-bool bandicoot_core_het_has_node(int imol, const std::string &id) {
-   molecule_class_info_t *m = het_model(imol);
-   return m && m->get_heterogeneity_hierarchy().has_node(id);
+static std::function<void(bool)> het_assign_done;
+static coot::atom_spec_t het_assign_spec_1, het_assign_spec_2;   // the range picked
+
+void bandicoot_core_het_assign_begin(int imol, std::function<void(bool picked)> done) {
+   graphics_info_t g;
+   g.clear_pending_picks();
+   graphics_info_t::in_het_assign_define = 1;
+   graphics_info_t::het_assign_imol = imol;
+   het_assign_done = done;
+   g.pick_cursor_maybe();
+   graphics_info_t::pick_pending_flag = 1;
+   std::cout << "Assign to Node: click on 2 atoms (in the same chain)" << std::endl;
 }
 
-void bandicoot_core_het_create_node(int imol, const std::string &id) {
-   if (molecule_class_info_t *m = het_model(imol)) {
-      m->heterogeneity_create_node(id);
-      bandicoot_wx_sequence_view_changed(imol);
+void bandicoot_core_het_assign_end() {
+   het_assign_done = nullptr;
+   if (! graphics_info_t::in_het_assign_define) return;
+   graphics_info_t::in_het_assign_define = 0;
+   graphics_info_t::pick_pending_flag = 0;
+   graphics_info_t::normal_cursor();
+}
+
+void bandicoot_wx_het_assign_done(bool picked) {
+   int imol = graphics_info_t::het_assign_imol;
+   if (picked && is_valid_model_molecule(imol)) {
+      // by spec: the model may change before the node is chosen
+      const atom_selection_container_t &asc = graphics_info_t::molecules[imol].atom_sel;
+      int i1 = graphics_info_t::het_assign_atom_index_1, i2 = graphics_info_t::het_assign_atom_index_2;
+      if (i1 >= 0 && i2 >= 0 && i1 < asc.n_selected_atoms && i2 < asc.n_selected_atoms) {
+         het_assign_spec_1 = coot::atom_spec_t(asc.atom_selection[i1]);
+         het_assign_spec_2 = coot::atom_spec_t(asc.atom_selection[i2]);
+      } else {
+         picked = false;
+      }
    }
+   if (het_assign_done) {
+      std::function<void(bool)> f = het_assign_done;
+      het_assign_done = nullptr;
+      f(picked);
+   }
+}
+
+bool bandicoot_core_het_assign_to(int imol, const std::string &node, std::string &why) {
+   molecule_class_info_t *m = het_model(imol);
+   if (! m) return false;
+   bool ok = m->heterogeneity_assign_range(m->get_atom(het_assign_spec_1), m->get_atom(het_assign_spec_2),
+                                           node, &why);
+   bandicoot_wx_sequence_view_changed(imol);
+   return ok;
 }
 
 void bandicoot_core_set_heterogeneity_selection(int imol, const std::string &node, bool include_children) {
@@ -2072,7 +2111,6 @@ static void fill_residue_info(int imol, mmdb::Residue *residue, bandicoot_residu
       a.ins_code = at->GetInsCode();
       a.atom_name = at->name;
       a.alt_conf = at->altLoc;
-      a.node = graphics_info_t::molecules[imol].heterogeneity_atom_node(at);
       a.occupancy = at->occupancy;
       a.b_factor = at->tempFactor;
       info.atoms.push_back(a);
@@ -2132,21 +2170,9 @@ void bandicoot_core_apply_atom_edits(int imol, const std::vector<bandicoot_resid
       if (a.alt_conf != b.alt_conf) { e.add_altloc_edit(a.alt_conf); edited = true; }
       if (edited) edits.push_back(e);
    }
-   if (! edits.empty())
-      graphics_info_t::molecules[imol].apply_atom_edits(edits);
-
-   // nodes after alt confs, so each atom is found by its alt conf as it now is
-   std::vector<std::pair<coot::atom_spec_t, std::string> > nodes;
-   for (size_t i=0; i<before.size(); i++) {
-      const bandicoot_residue_atom &b = before[i], &a = after[i];
-      if (a.node == b.node || a.node.empty()) continue;
-      nodes.push_back({ coot::atom_spec_t(b.chain, b.resno, b.ins_code, b.atom_name, a.alt_conf), a.node });
-   }
-   if (! nodes.empty()) {
-      graphics_info_t::molecules[imol].heterogeneity_set_atom_nodes(nodes);
-      bandicoot_wx_sequence_view_changed(imol);
-   }
-   if (! edits.empty() || ! nodes.empty()) graphics_draw();
+   if (edits.empty()) return;
+   graphics_info_t::molecules[imol].apply_atom_edits(edits);
+   graphics_draw();
 }
 
 

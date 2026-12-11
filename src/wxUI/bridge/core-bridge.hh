@@ -373,7 +373,6 @@ bool bandicoot_core_renumber_residues(const bandicoot_renumber &request);
 struct bandicoot_residue_atom {
    std::string label;            // "B/209 HIS/ N  "
    std::string chain, ins_code, atom_name, alt_conf;
-   std::string node;             // heterogeneity node
    int resno = 0;
    float occupancy = 1.0f, b_factor = 0.0f;
 };
@@ -393,7 +392,7 @@ void bandicoot_core_set_residue_info_view(const bandicoot_residue_info_view &vie
 // The residue as it is now (false if it has gone).
 bool bandicoot_core_residue_info(int imol, const std::string &chain, int resno,
                                  const std::string &ins_code, bandicoot_residue_info &info);
-// after: before's atoms with their occupancy, B-factor, alt conf and node edited.
+// after: before's atoms with their occupancy, B-factor and alt conf edited.
 void bandicoot_core_apply_atom_edits(int imol, const std::vector<bandicoot_residue_atom> &before,
                                      const std::vector<bandicoot_residue_atom> &after);
 
@@ -686,10 +685,15 @@ bool bandicoot_core_het_rename(int imol, const std::string &from, const std::str
                                std::string &why);
 void bandicoot_core_het_set_node_text(int imol, const std::string &id, const std::string &field,
                                       const std::string &value);
+// The nodes id may not coexist with, all of them: the rules are rewritten to say so.
 void bandicoot_core_het_set_node_logic(int imol, const std::string &id,
                                        const std::vector<std::string> &excluded);
-bool bandicoot_core_het_has_node(int imol, const std::string &id);
-void bandicoot_core_het_create_node(int imol, const std::string &id);
+// Assign to Node: the next two atoms picked in imol give a residue range;
+// done(picked) is called when the pick ends, picked false if it was abandoned.
+// Then bandicoot_core_het_assign_to puts the range in a node.
+void bandicoot_core_het_assign_begin(int imol, std::function<void(bool picked)> done);
+void bandicoot_core_het_assign_end();
+bool bandicoot_core_het_assign_to(int imol, const std::string &node, std::string &why);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues

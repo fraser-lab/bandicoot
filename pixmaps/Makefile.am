@@ -64,7 +64,8 @@ additional-representation.svg display-active.svg label-atoms.svg          \
 label-neighbors.svg representation-tools.svg                             \
 hierarchy.svg                                                            \
 hh_accept_edits.svg hh_add_node.svg hh_cancel_edits.svg hh_connect_nodes.svg \
-hh_edit_mode.svg hh_erase_node.svg hh_rename_node.svg                     \
+hh_edit_mode.svg hh_erase_node.svg hh_rename_node.svg hh_assign_to_node.svg \
+hh_locked.svg hh_unlocked.svg                                           \
 coot-icon.png	      mutate-auto-fit.svg	   stereo-view.svg                \
 coot-save.png	      mutate.svg		   stop.svg                       \
 coot-save-symm.png    panel-screenshot.png	   temperature.png                \

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 582.24 512">
+  <path d="M428.65,207.85c.19-2.11.29-4.24.29-6.4v-116.63c0-36.79-28.21-66.62-63.01-66.62h-66.95c-34.8,0-63.01,29.83-63.01,66.62v52.63h36.58v-35.57c0-25.79,19.77-46.69,44.16-46.69h31.49c24.39,0,44.16,20.9,44.16,46.69v106" fill="#e9b411" stroke="#000" stroke-miterlimit="10" stroke-width="14"/>
+  <rect x="154.22" y="207.83" width="344.05" height="293.06" rx="52.43" ry="52.43" fill="#e9b411" stroke="#000" stroke-miterlimit="10" stroke-width="14"/>
+  <path d="M355.4,353.62c10.93-7.79,18.06-20.58,18.06-35.02,0-23.74-19.25-42.99-42.99-42.99s-42.99,19.25-42.99,42.99c0,13.57,6.29,25.68,16.11,33.56v80.98h51.81v-79.51Z" fill="#fff" stroke="#000" stroke-miterlimit="10" stroke-width="10"/>
+  <line x1="3.49" y1="48.31" x2="2.83" y2="47.65" fill="none" stroke="#000" stroke-miterlimit="10" stroke-width="8"/>
+  <rect x="70.24" width="512" height="512" fill="none"/>
+</svg>

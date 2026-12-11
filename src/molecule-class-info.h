@@ -3180,7 +3180,7 @@ public:        //                      public
    void set_heterogeneity_selection(const std::string &node, bool include_children);
    const std::string &heterogeneity_selected_node() const { return het_selected_node; }
 
-   // Editing the scheme (Heterogeneity Hierarchy window, Residue Info). Each
+   // Editing the scheme (Heterogeneity Hierarchy window). Each
    // redraws; failures give the reason in why.
    void heterogeneity_edit_begin();
    void heterogeneity_edit_end(bool accept);
@@ -3192,11 +3192,10 @@ public:        //                      public
    void heterogeneity_set_node_text(const std::string &id, const std::string &field,
                                     const std::string &value);
    void heterogeneity_set_node_logic(const std::string &id, const std::vector<std::string> &excluded);
-   // A new node under the root, for an id typed in Residue Info.
-   void heterogeneity_create_node(const std::string &id);
-   // Put atoms in nodes: (atom, node id).
-   void heterogeneity_set_atom_nodes(const std::vector<std::pair<coot::atom_spec_t, std::string> > &v);
-   std::string heterogeneity_atom_node(mmdb::Atom *at);
+   // Every atom of the residues of atoms a1 and a2, and of those between them
+   // in their chain, into node; then a logic sweep.
+   bool heterogeneity_assign_range(mmdb::Atom *a1, mmdb::Atom *a2, const std::string &node,
+                                   std::string *why);
    bool heterogeneity_include_children() const { return het_include_children; }
    //! Why the scheme of the file last read could not be used; empty if it
    //! could, or if there was none.

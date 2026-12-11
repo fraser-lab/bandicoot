@@ -959,20 +959,33 @@ coot::heterogeneity::set_node_text(hierarchy_t &h, const std::string &id, const 
 void
 coot::heterogeneity::set_node_logic(hierarchy_t &h, const std::string &id,
                                     const std::vector<std::string> &excluded) {
+   // id leaves every rule, then one rule names all it excludes
    std::vector<rule_t> kept;
    int next = 0;
    for (const rule_t &r : h.rules) {
       if (! r.id.is_null()) next = std::max(next, std::atoi(r.id.text.c_str()));
       if (! r.heterogeneity_id.is_null() && r.heterogeneity_id.text == id) continue;
-      kept.push_back(r);
+      rule_t k = r;
+      std::vector<std::string> ids;
+      for (const std::string &i : r.ids)
+         if (i != id) ids.push_back(i);
+      if (ids.empty()) continue;
+      if (ids.size() != r.ids.size()) {
+         k.ids = ids;
+         k.heterogeneity_ids = text_value(join_ids(ids));
+      }
+      kept.push_back(k);
    }
-   if (! excluded.empty()) {
+   std::vector<std::string> list;
+   for (const std::string &e : excluded)
+      if (e != id && std::find(list.begin(), list.end(), e) == list.end()) list.push_back(e);
+   if (! list.empty()) {
       rule_t r;
       r.id = text_value(std::to_string(next + 1));
       r.rule = text_value(rule_not);
       r.heterogeneity_id = text_value(id);
-      r.ids = excluded;
-      r.heterogeneity_ids = text_value(join_ids(excluded));
+      r.ids = list;
+      r.heterogeneity_ids = text_value(join_ids(list));
       r.description = null_of('?');
       kept.push_back(r);
    }

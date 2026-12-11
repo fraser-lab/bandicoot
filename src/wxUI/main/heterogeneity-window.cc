@@ -42,6 +42,8 @@ const int margin      = 16;
 const int ring_width  = 5;
 
 const wxColour ring_colour(0xff, 0xf2, 0x80);  // the selected node's ring
+// the tree's cursor while Assign to Node waits for its node
+const wxStockCursor node_choice_cursor = wxCURSOR_BULLSEYE;
 
 class TreeCanvas : public wxScrolledCanvas {
 public:
@@ -237,13 +239,15 @@ public:
          buttons->Add(b, 0, wxBOTTOM, 6);
          return b;
       };
-      edit_mode  = tool("hh_edit_mode.svg", "Edit Mode");
+      edit_mode  = tool("hh_locked.svg", "Edit Mode");
       edit_mode->set_toggle(true);
       buttons->AddSpacer(6);
       add_child  = tool("hh_add_node.svg", "Add Child Node");
       connect    = tool("hh_connect_nodes.svg", "Connect Nodes");
       erase      = tool("hh_erase_node.svg", "Erase Node");
       rename     = tool("hh_rename_node.svg", "Rename Node");
+      assign     = tool("hh_assign_to_node.svg", "Assign to Node");
+      assign->set_toggle(true);
       buttons->AddSpacer(6);
       accept     = tool("hh_accept_edits.svg", "Accept");
       cancel     = tool("hh_cancel_edits.svg", "Cancel");
@@ -278,6 +282,9 @@ public:
       connect->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { start_connect(); });
       erase->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { do_erase(); });
       rename->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { do_rename(); });
+      assign->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent &) {
+         if (assign->is_on()) start_assign(); else stop_assign();
+      });
       accept->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { end_edit(true); });
       cancel->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { end_edit(false); });
       canvas->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &e) {
@@ -286,6 +293,7 @@ public:
 
       Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &e) {
          if (editing_imol >= 0) end_edit(false);
+         stop_assign();
          shown = nullptr;
          e.Skip();
       });
@@ -304,13 +312,15 @@ public:
 private:
    MoleculeChooser *chooser;
    TreeCanvas *canvas;
-   BevelButton *edit_mode, *add_child, *connect, *erase, *rename, *accept, *cancel;
+   BevelButton *edit_mode, *add_child, *connect, *erase, *rename, *assign, *accept, *cancel;
    wxScrolledWindow *info;
    wxTimer timer;
    bandicoot_heterogeneity current;
    std::string signature;
    int editing_imol = -1;
    int connect_stage = 0;        // 1: choosing the parent, 2: the child
+   int assign_stage = 0;         // 1: picking atoms in the model, 2: choosing the node
+   bool edit_icon_set = false, edit_icon_unlocked = false;
    std::string connect_parent;
 
    int imol() const { return chooser->get_imol(); }
@@ -377,11 +387,19 @@ private:
       const bandicoot_het_node *n = selected_node();
       bool movable = n && ! n->parent.empty();   // the root stays as it is
       edit_mode->Enable(imol() >= 0);
+      if (! edit_icon_set || edit_icon_unlocked != on) {
+         // locked while the tools are, unlocked while they can be used
+         edit_mode->set_icon(icon(on ? "hh_unlocked.svg" : "hh_locked.svg", wxSize(28, 28)));
+         edit_icon_set = true;
+         edit_icon_unlocked = on;
+      }
       edit_mode->set_on(on);
       add_child->Enable(on && n && ! current.free_ids.empty());
       connect->Enable(on);
       erase->Enable(on && movable);
       rename->Enable(on && movable && ! current.free_ids.empty());
+      assign->Enable(on);
+      if (! on && assign->is_on()) stop_assign();
       accept->Enable(on);
       cancel->Enable(on);
    }
@@ -391,6 +409,16 @@ private:
    void clicked(const std::string &id) {
       int m = imol();
       if (m < 0) return;
+      if (assign_stage == 2) {
+         stop_assign();
+         if (id.empty()) return;
+         std::string why;
+         if (! bandicoot_core_het_assign_to(m, id, why))
+            warn(this, "Cannot assign to node " + id + ": " + why);
+         refresh(true);
+         return;
+      }
+      if (assign_stage == 1) return;   // the atoms come first
       if (connect_stage == 1) {
          if (id.empty()) { stop_connect(); return; }
          connect_parent = id;
@@ -412,6 +440,7 @@ private:
    }
 
    void start_connect() {
+      stop_assign();
       connect_stage = 1;
       connect_parent.clear();
       canvas->SetCursor(wxCursor(wxCURSOR_CROSS));
@@ -435,6 +464,7 @@ private:
 
    void end_edit(bool keep) {
       stop_connect();
+      stop_assign();
       if (editing_imol >= 0) bandicoot_core_het_edit_end(editing_imol, keep);
       editing_imol = -1;
       refresh(true);
@@ -492,6 +522,37 @@ private:
       if (! bandicoot_core_het_erase(imol(), id, with_children, why))
          warn(this, "Cannot erase node " + id + ": " + why);
       refresh(true);
+   }
+
+   // Every state shown; the next two atoms picked in the model give a
+   // residue range, then a click on a node puts it there. The button stays
+   // down until then.
+   void start_assign() {
+      int m = imol();
+      if (m < 0 || ! confirm_logic_replaced()) {
+         assign->set_on(false);
+         return;
+      }
+      stop_connect();
+      bandicoot_core_set_heterogeneity_selection(m, std::string(), true);
+      assign_stage = 1;
+      bandicoot_core_het_assign_begin(m, [this](bool picked) {
+         CallAfter([this, picked]() {
+            if (assign_stage != 1) return;
+            if (! picked) { stop_assign(); return; }
+            assign_stage = 2;
+            canvas->SetCursor(wxCursor(node_choice_cursor));
+            Raise();
+         });
+      });
+      refresh(true);
+   }
+
+   void stop_assign() {
+      assign_stage = 0;
+      bandicoot_core_het_assign_end();
+      assign->set_on(false);
+      canvas->SetCursor(wxNullCursor);
    }
 
    void do_rename() {
@@ -554,17 +615,14 @@ private:
       } else {
          bool editable = editing_imol >= 0;
          std::string id = n->id;
-         // this node's own rule, and every node it may not coexist with
-         std::vector<std::string> own;
+         // every node it may not coexist with, from either side of a rule
          std::set<std::string> excluded;
          for (const bandicoot_het_rule &r : current.rules) {
             if (r.rule != "NOT") continue;
-            if (r.node == id) {
-               own.insert(own.end(), r.nodes.begin(), r.nodes.end());
+            if (r.node == id)
                excluded.insert(r.nodes.begin(), r.nodes.end());
-            } else if (std::find(r.nodes.begin(), r.nodes.end(), id) != r.nodes.end()) {
+            else if (std::find(r.nodes.begin(), r.nodes.end(), id) != r.nodes.end())
                excluded.insert(r.node);
-            }
          }
          label("Node ID:");          text(id);
          label("Node Name:");
@@ -577,13 +635,11 @@ private:
          }), 1, wxEXPAND);
          label("Parent:");           text(n->parent.empty() ? std::string("(none)") : n->parent);
          label("Number of atoms:");  text(std::to_string(n->n_atoms));
-         label("Logic (NOT):");
-         grid->Add(entry(join(own, ", "), editable, [this, id](const std::string &v) {
+         label("Coexistence (NOT):");
+         grid->Add(entry(join(std::vector<std::string>(excluded.begin(), excluded.end()), ", "), editable,
+                         [this, id](const std::string &v) {
             bandicoot_core_het_set_node_logic(imol(), id, split_ids(v));
          }), 1, wxEXPAND);
-         label("Coexistence:");
-         text(excluded.empty() ? std::string("no exclusions")
-              : "not with " + join(std::vector<std::string>(excluded.begin(), excluded.end()), ", "));
       }
       wxBoxSizer *pad = new wxBoxSizer(wxVERTICAL);
       pad->Add(grid, 1, wxEXPAND | wxALL, 8);

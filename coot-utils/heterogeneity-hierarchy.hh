@@ -217,8 +217,9 @@ namespace coot {
       void set_node_text(hierarchy_t &h, const std::string &id, const std::string &field,
                          const std::string &value);
 
-      //! Replace the rules of node \a id with one excluding \a excluded (none
-      //! when it is empty). Marks the logic hand-edited; no sweep.
+      //! Make \a excluded the nodes \a id may not coexist with: \a id is taken
+      //! out of every rule and one rule of its own lists them (none when
+      //! \a excluded is empty). Marks the logic hand-edited; no sweep.
       void set_node_logic(hierarchy_t &h, const std::string &id,
                           const std::vector<std::string> &excluded);
 

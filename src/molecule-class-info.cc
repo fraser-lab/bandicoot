@@ -8288,39 +8288,52 @@ molecule_class_info_t::heterogeneity_set_node_logic(const std::string &id,
    if (het_edit_snapshot) het_edit_snapshot->changed = true;
 }
 
-void
-molecule_class_info_t::heterogeneity_create_node(const std::string &id) {
-   het_sync();
-   if (id.empty() || het_hierarchy.has_node(id)) return;
-   std::string root;
-   for (const coot::heterogeneity::node_t &n : het_hierarchy.nodes)
-      if (n.is_root() && ! n.id.is_null()) { root = n.id.text; break; }
-   coot::heterogeneity::add_node(het_hierarchy, id, root);
-   coot::heterogeneity::logic_sweep(het_hierarchy);
-   have_unsaved_changes_flag = 1;
-   het_redraw();
-}
-
-void
-molecule_class_info_t::heterogeneity_set_atom_nodes(const std::vector<std::pair<coot::atom_spec_t, std::string> > &v) {
-   het_sync();
-   bool any = false;
-   for (const auto &p : v) {
-      mmdb::Atom *at = get_atom(p.first);
-      if (! at || p.second.empty()) continue;
-      coot::heterogeneity::set_atom_id(atom_sel.mol, at, p.second);
-      any = true;
+bool
+molecule_class_info_t::heterogeneity_assign_range(mmdb::Atom *a1, mmdb::Atom *a2,
+                                                  const std::string &node, std::string *why) {
+   if (! a1 || ! a2) {
+      if (why) *why = "a picked atom is no longer there";
+      return false;
    }
-   if (! any) return;
-   het_hierarchy.edited = true;   // a synthesised scheme is no longer remade
-   have_unsaved_changes_flag = 1;
-   het_redraw();
-}
-
-std::string
-molecule_class_info_t::heterogeneity_atom_node(mmdb::Atom *at) {
    het_sync();
-   return coot::heterogeneity::atom_id(at, coot::heterogeneity::atom_id_handle(atom_sel.mol));
+   if (! het_hierarchy.has_node(node)) {
+      if (why) *why = "no node " + node;
+      return false;
+   }
+   mmdb::Residue *r1 = a1->residue;
+   mmdb::Residue *r2 = a2->residue;
+   mmdb::Chain *chain = r1 ? r1->GetChain() : nullptr;
+   if (! r1 || ! r2 || ! chain || chain != r2->GetChain()) {
+      if (why) *why = "the two atoms are not in the same chain";
+      return false;
+   }
+   int k1 = -1, k2 = -1, n = chain->GetNumberOfResidues();
+   for (int k = 0; k < n; k++) {
+      if (chain->GetResidue(k) == r1) k1 = k;
+      if (chain->GetResidue(k) == r2) k2 = k;
+   }
+   if (k1 < 0 || k2 < 0) {
+      if (why) *why = "residue not found in its chain";
+      return false;
+   }
+   int n_atoms_set = 0;
+   for (int k = std::min(k1, k2); k <= std::max(k1, k2); k++) {
+      mmdb::Residue *r = chain->GetResidue(k);
+      if (! r) continue;
+      mmdb::PPAtom atoms = nullptr;
+      int na = 0;
+      r->GetAtomTable(atoms, na);
+      for (int ia = 0; ia < na; ia++)
+         if (atoms[ia] && ! atoms[ia]->isTer()) {
+            coot::heterogeneity::set_atom_id(atom_sel.mol, atoms[ia], node);
+            n_atoms_set++;
+         }
+   }
+   coot::heterogeneity::logic_sweep(het_hierarchy);
+   std::cout << "INFO:: Assign to Node: " << n_atoms_set << " atoms of " << (std::abs(k2 - k1) + 1)
+             << " residues to node " << node << std::endl;
+   het_redraw();
+   return true;
 }
 
 void
