@@ -2,24 +2,31 @@
 
 #include "wxUI/main/heterogeneity-window.hh"
 #include "wxUI/bridge/core-bridge.hh"
+#include "wxUI/assets/bevel-button.hh"
+#include "wxUI/assets/icons.hh"
 #include "wxUI/assets/palette.hh"
 #include "wxUI/widgets/molecule-chooser.hh"
 
-#include <wx/button.h>
-#include <wx/checkbox.h>
+#include <wx/choice.h>
 #include <wx/dcbuffer.h>
 #include <wx/dcgraph.h>
+#include <wx/dialog.h>
 #include <wx/frame.h>
+#include <wx/msgdlg.h>
 #include <wx/scrolwin.h>
 #include <wx/sizer.h>
 #include <wx/splitter.h>
+#include <wx/stattext.h>
 #include <wx/textctrl.h>
+#include <wx/tglbtn.h>
 #include <wx/timer.h>
 
 #include <algorithm>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -165,10 +172,47 @@ std::string join(const std::vector<std::string> &v, const std::string &sep) {
    return r;
 }
 
+// "B, C D" -> B C D
+std::vector<std::string> split_ids(const std::string &s) {
+   std::string t = s;
+   std::replace(t.begin(), t.end(), ',', ' ');
+   std::istringstream in(t);
+   std::vector<std::string> v;
+   for (std::string w; in >> w; ) v.push_back(w);
+   return v;
+}
+
+// "Rename Node X to [letters]", OK and Cancel. "" if cancelled.
+std::string ask_new_id(wxWindow *parent, const std::string &from, const std::vector<std::string> &free) {
+   wxDialog d(parent, wxID_ANY, "Rename Node");
+   d.SetBackgroundColour(palette::face());
+   wxArrayString choices;
+   for (const std::string &f : free) choices.Add(wxString::FromUTF8(f));
+   wxChoice *to = new wxChoice(&d, wxID_ANY, wxDefaultPosition, wxDefaultSize, choices);
+   if (! choices.empty()) to->SetSelection(0);
+   wxBoxSizer *row = new wxBoxSizer(wxHORIZONTAL);
+   row->Add(new wxStaticText(&d, wxID_ANY, wxString::FromUTF8("Rename Node " + from + " to ")), 0,
+            wxALIGN_CENTER_VERTICAL);
+   row->Add(to, 0, wxALIGN_CENTER_VERTICAL);
+   wxBoxSizer *col = new wxBoxSizer(wxVERTICAL);
+   col->Add(row, 0, wxALL, 12);
+   col->Add(d.CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+   d.SetSizerAndFit(col);
+   d.CentreOnParent();
+   if (d.ShowModal() != wxID_OK || to->GetSelection() == wxNOT_FOUND) return std::string();
+   return to->GetStringSelection().utf8_string();
+}
+
+void warn(wxWindow *parent, const std::string &text) {
+   std::cout << "WARNING:: " << text << std::endl;
+   wxMessageDialog d(parent, wxString::FromUTF8(text), "Heterogeneity Hierarchy", wxOK | wxICON_WARNING);
+   d.ShowModal();
+}
+
 class HeterogeneityWindow : public wxFrame {
 public:
    explicit HeterogeneityWindow(wxWindow *parent)
-      : wxFrame(parent, wxID_ANY, "Heterogeneity Hierarchy", wxDefaultPosition, wxSize(560, 600),
+      : wxFrame(parent, wxID_ANY, "Heterogeneity Hierarchy", wxDefaultPosition, wxSize(560, 620),
                 wxDEFAULT_FRAME_STYLE) {
       wxPanel *panel = new wxPanel(this);
       panel->SetBackgroundColour(palette::face());
@@ -183,48 +227,68 @@ public:
       wxPanel *upper = new wxPanel(split);
       upper->SetBackgroundColour(palette::face());
       canvas = new TreeCanvas(upper);
-      children = new wxCheckBox(upper, wxID_ANY, "Include Child States");
-      children->SetValue(true);
-      wxBoxSizer *left = new wxBoxSizer(wxVERTICAL);
-      left->Add(canvas, 1, wxEXPAND);
-      left->Add(children, 0, wxTOP, 6);
 
-      // Placeholders until the hierarchy can be edited.
       wxBoxSizer *buttons = new wxBoxSizer(wxVERTICAL);
-      for (const char *label : { "Add Node", "Cut Connection", "Connect Nodes", "Erase Node",
-                                 "Rebuild from AltLocs", "Rename", "Accept", "Cancel" }) {
-         wxButton *b = new wxButton(upper, wxID_ANY, label);
-         b->Disable();
-         buttons->Add(b, 0, wxEXPAND | wxBOTTOM, 6);
-      }
+      auto tool = [&](const char *icon_file, const char *tip) {
+         BevelButton *b = new BevelButton(upper, wxID_ANY, wxEmptyString);
+         b->set_icon(icon(icon_file, wxSize(28, 28)));
+         b->SetToolTip(tip);
+         b->SetMinSize(wxSize(44, 40));
+         buttons->Add(b, 0, wxBOTTOM, 6);
+         return b;
+      };
+      edit_mode  = tool("hh_edit_mode.svg", "Edit Mode");
+      edit_mode->set_toggle(true);
+      buttons->AddSpacer(6);
+      add_child  = tool("hh_add_node.svg", "Add Child Node");
+      connect    = tool("hh_connect_nodes.svg", "Connect Nodes");
+      erase      = tool("hh_erase_node.svg", "Erase Node");
+      rename     = tool("hh_rename_node.svg", "Rename Node");
+      buttons->AddSpacer(6);
+      accept     = tool("hh_accept_edits.svg", "Accept");
+      cancel     = tool("hh_cancel_edits.svg", "Cancel");
+
       wxBoxSizer *row = new wxBoxSizer(wxHORIZONTAL);
-      row->Add(left, 1, wxEXPAND | wxRIGHT, 8);
+      row->Add(canvas, 1, wxEXPAND | wxRIGHT, 8);
       row->Add(buttons, 0);
       upper->SetSizer(row);
 
-      info = new wxTextCtrl(split, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
-                            wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
-      split->SplitHorizontally(upper, info, -130);
+      info = new wxScrolledWindow(split, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                  wxVSCROLL | wxBORDER_SUNKEN);
+      info->SetBackgroundColour(*wxWHITE);
+      info->SetScrollRate(0, 10);
+      split->SplitHorizontally(upper, info, -170);
 
       wxBoxSizer *col = new wxBoxSizer(wxVERTICAL);
       col->Add(chooser, 0, wxEXPAND | wxALL, 8);
       col->Add(split, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
       panel->SetSizer(col);
 
-      chooser->on_change = [this](int) { show_only_chosen(); refresh(true); };
-      canvas->on_click = [this](const std::string &id) {
-         int imol = chooser->get_imol();
-         if (imol < 0) return;
-         bandicoot_core_set_heterogeneity_selection(imol, id, children->GetValue());
+      chooser->on_change = [this](int) {
+         if (editing_imol >= 0) end_edit(false);   // leaving a model leaves its Edit Mode
+         show_only_chosen();
          refresh(true);
       };
-      children->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
-         int imol = chooser->get_imol();
-         if (imol < 0) return;
-         bandicoot_core_set_heterogeneity_selection(imol, current.selected, children->GetValue());
-         refresh(true);
+      canvas->on_click = [this](const std::string &id) { clicked(id); };
+      edit_mode->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent &) {
+         if (edit_mode->is_on()) begin_edit();
+         else end_edit(false);
       });
-      Bind(wxEVT_CLOSE_WINDOW, [](wxCloseEvent &e) { shown = nullptr; e.Skip(); });
+      add_child->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { do_add_child(); });
+      connect->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { start_connect(); });
+      erase->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { do_erase(); });
+      rename->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { do_rename(); });
+      accept->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { end_edit(true); });
+      cancel->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { end_edit(false); });
+      canvas->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &e) {
+         if (e.GetKeyCode() == WXK_ESCAPE && connect_stage) stop_connect(); else e.Skip();
+      });
+
+      Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &e) {
+         if (editing_imol >= 0) end_edit(false);
+         shown = nullptr;
+         e.Skip();
+      });
       // The model changes under the window (edits, undo, colour settings)
       // without telling it, so it looks again now and then.
       timer.Bind(wxEVT_TIMER, [this](wxTimerEvent &) { refresh(false); });
@@ -240,19 +304,25 @@ public:
 private:
    MoleculeChooser *chooser;
    TreeCanvas *canvas;
-   wxCheckBox *children;
-   wxTextCtrl *info;
+   BevelButton *edit_mode, *add_child, *connect, *erase, *rename, *accept, *cancel;
+   wxScrolledWindow *info;
    wxTimer timer;
    bandicoot_heterogeneity current;
    std::string signature;
+   int editing_imol = -1;
+   int connect_stage = 0;        // 1: choosing the parent, 2: the child
+   std::string connect_parent;
 
-   // The chosen model is shown and the other models hidden.
+   int imol() const { return chooser->get_imol(); }
+
+   // ---- the model shown
+
    void show_only_chosen() {
-      int imol = chooser->get_imol();
-      if (imol < 0) return;
+      int chosen = imol();
+      if (chosen < 0) return;
       for (const bandicoot_dm_molecule &d : bandicoot_core_dm_models())
-         if (d.displayed != (d.imol == imol))
-            bandicoot_core_set_model_displayed(d.imol, d.imol == imol);
+         if (d.displayed != (d.imol == chosen))
+            bandicoot_core_set_model_displayed(d.imol, d.imol == chosen);
    }
 
    static MoleculeChooser::molecule_list models() {
@@ -262,7 +332,7 @@ private:
    }
 
    static std::string signature_of(int imol, const bandicoot_heterogeneity &h) {
-      std::string s = std::to_string(imol) + "|" + h.selected + (h.include_children ? "+" : "-")
+      std::string s = std::to_string(imol) + "|" + h.selected + (h.editing ? "E" : "")
                       + (h.from_file ? "f" : "s") + (h.edited ? "e" : "") + "|" + join(h.problems, ";");
       for (const bandicoot_het_node &n : h.nodes)
          s += "|" + n.id + "<" + n.parent + ":" + n.name + ":" + n.details + ":" + std::to_string(n.n_atoms)
@@ -275,54 +345,251 @@ private:
 
    void refresh(bool force) {
       chooser->set_molecules(models());
-      int imol = chooser->get_imol();
+      int m = imol();
+      if (editing_imol >= 0 && m != editing_imol) editing_imol = -1;   // the model went away
       bandicoot_heterogeneity h;
-      if (imol >= 0) h = bandicoot_core_heterogeneity(imol);
-      std::string sig = signature_of(imol, h);
+      if (m >= 0) h = bandicoot_core_heterogeneity(m);
+      std::string sig = signature_of(m, h);
       if (! force && sig == signature) return;
+      // a refresh would destroy an entry being typed in
+      wxWindow *focus = wxWindow::FindFocus();
+      if (! force && focus && info->IsDescendant(focus)) return;
       signature = sig;
       current = h;
-      children->SetValue(h.include_children);
       canvas->set_tree(h.nodes, h.selected);
-      info->SetValue(wxString::FromUTF8(describe(imol, h)));
+      fill_info(m);
+      enable_tools();
    }
 
-   static std::string describe(int imol, const bandicoot_heterogeneity &h) {
-      if (imol < 0) return "No models loaded.";
-      const bandicoot_het_node *node = nullptr;
-      for (const bandicoot_het_node &n : h.nodes)
-         if (n.id == h.selected) node = &n;
+   // after the event in hand, which may come from a control that refresh destroys
+   void refresh_later() { CallAfter([this]() { refresh(true); }); }
 
-      if (! node) {
-         std::string s = h.from_file ? "Hierarchy read from the file"
-                                     : "Hierarchy made from the alternate conformations";
-         if (h.edited) s += ", edited";
-         s += "\nNodes: " + std::to_string(h.nodes.size()) +
-              "\nCoexistence rules: " + std::to_string(h.rules.size());
-         if (! h.problems.empty()) {
-            s += "\n\nThe file's hierarchy could not be used:";
-            for (const std::string &p : h.problems) s += "\n  " + p;
+   const bandicoot_het_node *node(const std::string &id) const {
+      for (const bandicoot_het_node &n : current.nodes)
+         if (n.id == id) return &n;
+      return nullptr;
+   }
+
+   const bandicoot_het_node *selected_node() const { return node(current.selected); }
+
+   void enable_tools() {
+      bool on = editing_imol >= 0;
+      const bandicoot_het_node *n = selected_node();
+      bool movable = n && ! n->parent.empty();   // the root stays as it is
+      edit_mode->Enable(imol() >= 0);
+      edit_mode->set_on(on);
+      add_child->Enable(on && n && ! current.free_ids.empty());
+      connect->Enable(on);
+      erase->Enable(on && movable);
+      rename->Enable(on && movable && ! current.free_ids.empty());
+      accept->Enable(on);
+      cancel->Enable(on);
+   }
+
+   // ---- clicking the tree
+
+   void clicked(const std::string &id) {
+      int m = imol();
+      if (m < 0) return;
+      if (connect_stage == 1) {
+         if (id.empty()) { stop_connect(); return; }
+         connect_parent = id;
+         connect_stage = 2;
+         return;
+      }
+      if (connect_stage == 2) {
+         std::string parent = connect_parent;
+         stop_connect();
+         if (id.empty() || ! confirm_logic_replaced()) return;
+         std::string why;
+         if (! bandicoot_core_het_connect(m, parent, id, why))
+            warn(this, "Cannot connect node " + id + " to node " + parent + ": " + why);
+         refresh(true);
+         return;
+      }
+      bandicoot_core_set_heterogeneity_selection(m, id, true);
+      refresh(true);
+   }
+
+   void start_connect() {
+      connect_stage = 1;
+      connect_parent.clear();
+      canvas->SetCursor(wxCursor(wxCURSOR_CROSS));
+      canvas->SetFocus();
+   }
+
+   void stop_connect() {
+      connect_stage = 0;
+      canvas->SetCursor(wxNullCursor);
+   }
+
+   // ---- Edit Mode
+
+   void begin_edit() {
+      int m = imol();
+      if (m < 0) return;
+      bandicoot_core_het_edit_begin(m);
+      editing_imol = m;
+      refresh(true);
+   }
+
+   void end_edit(bool keep) {
+      stop_connect();
+      if (editing_imol >= 0) bandicoot_core_het_edit_end(editing_imol, keep);
+      editing_imol = -1;
+      refresh(true);
+   }
+
+   // A tree edit replaces logic edited by hand; say so first.
+   bool confirm_logic_replaced() {
+      if (! current.logic_hand_edited) return true;
+      wxMessageDialog d(this, "The coexistence logic was edited by hand. This change will replace it.",
+                        "Heterogeneity Hierarchy", wxOK | wxCANCEL | wxICON_WARNING);
+      d.SetOKCancelLabels("Continue", "Cancel");
+      return d.ShowModal() == wxID_OK;
+   }
+
+   void do_add_child() {
+      const bandicoot_het_node *n = selected_node();
+      if (! n) return;
+      std::string id = n->id;
+      if (! confirm_logic_replaced()) return;
+      if (bandicoot_core_het_add_child(imol(), id).empty())
+         warn(this, "Cannot add a child to node " + id + ": no free node ids");
+      refresh(true);
+   }
+
+   void do_erase() {
+      const bandicoot_het_node *n = selected_node();
+      if (! n) return;
+      std::string id = n->id;
+      int own = n->n_atoms;
+      std::vector<std::string> children;
+      int below = 0;   // atoms in the nodes under this one
+      std::function<void(const std::string &)> walk = [&](const std::string &p) {
+         for (const bandicoot_het_node &c : current.nodes)
+            if (c.parent == p) { below += c.n_atoms; walk(c.id); }
+      };
+      for (const bandicoot_het_node &c : current.nodes)
+         if (c.parent == id) children.push_back(c.id);
+      walk(id);
+      if (own > 0 || below > 0) {
+         warn(this, "Node " + id + (own > 0 ? " has atoms" : " has child nodes with atoms")
+                    + ". Remove or reassign them first.");
+         return;
+      }
+      bool with_children = false;
+      if (! children.empty()) {
+         wxMessageDialog d(this, wxString::FromUTF8("Node " + id + " has child nodes."),
+                           "Erase Node", wxYES_NO | wxCANCEL | wxICON_QUESTION);
+         d.SetYesNoCancelLabels("Erase Children", "Connect to Parent", "Cancel");
+         int r = d.ShowModal();
+         if (r == wxID_CANCEL) return;
+         with_children = (r == wxID_YES);
+      }
+      if (! confirm_logic_replaced()) return;
+      std::string why;
+      if (! bandicoot_core_het_erase(imol(), id, with_children, why))
+         warn(this, "Cannot erase node " + id + ": " + why);
+      refresh(true);
+   }
+
+   void do_rename() {
+      const bandicoot_het_node *n = selected_node();
+      if (! n) return;
+      std::string from = n->id;
+      std::string to = ask_new_id(this, from, current.free_ids);
+      if (to.empty() || ! confirm_logic_replaced()) return;
+      std::string why;
+      if (! bandicoot_core_het_rename(imol(), from, to, why))
+         warn(this, "Cannot rename node " + from + ": " + why);
+      refresh(true);
+   }
+
+   // ---- the information panel
+
+   // An entry committed on Enter or on leaving it, if changed.
+   wxTextCtrl *entry(const std::string &text, bool editable, std::function<void(const std::string &)> commit) {
+      wxTextCtrl *t = new wxTextCtrl(info, wxID_ANY, wxString::FromUTF8(text), wxDefaultPosition,
+                                     wxSize(260, -1), wxTE_PROCESS_ENTER);
+      t->SetEditable(editable);
+      if (! editable) t->SetBackgroundColour(palette::face());
+      auto done = [t, text, commit, this]() {
+         std::string now = t->GetValue().utf8_string();
+         if (now != text) { commit(now); refresh_later(); }
+      };
+      t->Bind(wxEVT_TEXT_ENTER, [done](wxCommandEvent &) { done(); });
+      t->Bind(wxEVT_KILL_FOCUS, [done](wxFocusEvent &e) { done(); e.Skip(); });
+      return t;
+   }
+
+   void fill_info(int m) {
+      wxWindow *focus = wxWindow::FindFocus();
+      if (focus && info->IsDescendant(focus)) canvas->SetFocus();   // commits the entry first
+      info->DestroyChildren();
+      wxFlexGridSizer *grid = new wxFlexGridSizer(2, 4, 10);
+      grid->AddGrowableCol(1);
+      auto label = [&](const std::string &s) {
+         grid->Add(new wxStaticText(info, wxID_ANY, wxString::FromUTF8(s)), 0,
+                   wxALIGN_CENTER_VERTICAL | wxALIGN_RIGHT);
+      };
+      auto text = [&](const std::string &s) {
+         grid->Add(new wxStaticText(info, wxID_ANY, wxString::FromUTF8(s)), 0, wxALIGN_CENTER_VERTICAL);
+      };
+
+      const bandicoot_het_node *n = selected_node();
+      if (m < 0) {
+         text("No models loaded.");
+      } else if (! n) {
+         std::string origin = current.from_file ? "read from the file"
+                                                : "made from the alternate conformations";
+         if (current.edited) origin += ", edited";
+         label("Hierarchy:");          text(origin);
+         label("Nodes:");              text(std::to_string(current.nodes.size()));
+         label("Coexistence rules:");  text(std::to_string(current.rules.size()));
+         if (! current.problems.empty()) {
+            label("Not used from the file:");
+            text(join(current.problems, "\n"));
          }
-         return s;
+      } else {
+         bool editable = editing_imol >= 0;
+         std::string id = n->id;
+         // this node's own rule, and every node it may not coexist with
+         std::vector<std::string> own;
+         std::set<std::string> excluded;
+         for (const bandicoot_het_rule &r : current.rules) {
+            if (r.rule != "NOT") continue;
+            if (r.node == id) {
+               own.insert(own.end(), r.nodes.begin(), r.nodes.end());
+               excluded.insert(r.nodes.begin(), r.nodes.end());
+            } else if (std::find(r.nodes.begin(), r.nodes.end(), id) != r.nodes.end()) {
+               excluded.insert(r.node);
+            }
+         }
+         label("Node ID:");          text(id);
+         label("Node Name:");
+         grid->Add(entry(n->name, editable, [this, id](const std::string &v) {
+            bandicoot_core_het_set_node_text(imol(), id, "name", v);
+         }), 1, wxEXPAND);
+         label("Details:");
+         grid->Add(entry(n->details, editable, [this, id](const std::string &v) {
+            bandicoot_core_het_set_node_text(imol(), id, "details", v);
+         }), 1, wxEXPAND);
+         label("Parent:");           text(n->parent.empty() ? std::string("(none)") : n->parent);
+         label("Number of atoms:");  text(std::to_string(n->n_atoms));
+         label("Logic (NOT):");
+         grid->Add(entry(join(own, ", "), editable, [this, id](const std::string &v) {
+            bandicoot_core_het_set_node_logic(imol(), id, split_ids(v));
+         }), 1, wxEXPAND);
+         label("Coexistence:");
+         text(excluded.empty() ? std::string("no exclusions")
+              : "not with " + join(std::vector<std::string>(excluded.begin(), excluded.end()), ", "));
       }
-
-      // the nodes this one may not coexist with, from either side of a rule
-      std::set<std::string> excluded;
-      for (const bandicoot_het_rule &r : h.rules) {
-         if (r.rule != "NOT") continue;
-         if (r.node == node->id)
-            excluded.insert(r.nodes.begin(), r.nodes.end());
-         else if (std::find(r.nodes.begin(), r.nodes.end(), node->id) != r.nodes.end())
-            excluded.insert(r.node);
-      }
-      std::string s = "Node ID: " + node->id +
-                      "\nNode Name: " + node->name +
-                      "\nParent: " + (node->parent.empty() ? std::string("(none)") : node->parent) +
-                      "\nDetails: " + node->details +
-                      "\nNumber of atoms: " + std::to_string(node->n_atoms) +
-                      "\nCoexistence: " + (excluded.empty() ? std::string("no exclusions")
-                                           : "not with " + join(std::vector<std::string>(excluded.begin(), excluded.end()), ", "));
-      return s;
+      wxBoxSizer *pad = new wxBoxSizer(wxVERTICAL);
+      pad->Add(grid, 1, wxEXPAND | wxALL, 8);
+      info->SetSizer(pad);
+      info->FitInside();
+      info->Layout();
    }
 };
 

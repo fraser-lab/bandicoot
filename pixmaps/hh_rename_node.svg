@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <circle cx="256.29" cy="255.79" r="237.29" fill="#8cc63f" stroke="#000" stroke-miterlimit="10" stroke-width="20"/>
+  <path d="M122.12,88.79h44.5l49,167h-39l-7.5-28.5h-51.5l-7.5,28.5h-37s49-167,49-167ZM160.12,193.04l-16.25-61.25h-1l-16.25,61.25h33.5Z" fill="#8c8888" stroke="#000" stroke-miterlimit="10" stroke-width="10"/>
+  <path d="M272.79,272.15h67.75c37.25,0,59,13.5,59,43.25,0,16.75-8,28-21.25,35,13.5,4.75,27.5,16.25,27.5,39.25,0,35.5-26,49.5-63,49.5h-70v-167ZM360.54,320.9c0-9.5-7.5-15.5-19-15.5h-30v31.5h29.5c11.75,0,19.5-6.25,19.5-16ZM366.04,387.65c0-11.25-8.5-17.25-23-17.25h-31.5v35.5h31.5c14.75,0,23-6.5,23-18.25Z" fill="#8c8888" stroke="#000" stroke-miterlimit="10" stroke-width="10"/>
+  <g>
+    <path d="M202.42,142.85s102.74-31.93,139.35,62.3" fill="none" stroke="#000" stroke-miterlimit="10" stroke-width="20"/>
+    <polygon points="353.55 260.39 303.75 190.3 339.72 201.28 367.08 175.48 353.55 260.39"/>
+  </g>
+  <rect width="512" height="512" fill="none"/>
+</svg>

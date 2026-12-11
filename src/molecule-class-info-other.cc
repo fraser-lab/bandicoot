@@ -1702,6 +1702,7 @@ molecule_class_info_t::unalt_conf_residue_atoms(mmdb::Residue *residue_p) {
    // is now more protection than you might imagine 20051231.
 
    if (residue_p) {
+      std::vector<mmdb::Atom *> merged;   // to move up the heterogeneity tree
       mmdb::PPAtom atoms;
       int n_atoms;
       residue_p->GetAtomTable(atoms, n_atoms);
@@ -1727,9 +1728,12 @@ molecule_class_info_t::unalt_conf_residue_atoms(mmdb::Residue *residue_p) {
 	       std::string new_alt_conf("");
 	       // force it down the atom's throat :) c.f. insert_coords_change_altconf
 	       strncpy(atoms[i]->altLoc, new_alt_conf.c_str(), 2);
+               merged.push_back(atoms[i]);
             }
          }
       }
+      if (! merged.empty() && het_hierarchy.should_write())
+         coot::heterogeneity::merge_conformer(het_hierarchy, atom_sel.mol, merged);
    }
 }
 
@@ -4956,6 +4960,7 @@ molecule_class_info_t::split_residue(int atom_index, int alt_conf_split_type) {
       std::vector<std::string> residue_alt_confs =
          get_residue_alt_confs(res);
       std::string altconf(atom_sel.atom_selection[atom_index]->altLoc);
+      het_note_split_source(res, altconf);
       int atom_index_udd = atom_sel.UDDAtomIndexHandle;
 
       int udd_afix_handle = -1; // don't use value

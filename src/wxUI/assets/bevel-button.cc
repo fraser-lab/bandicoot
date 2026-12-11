@@ -68,9 +68,11 @@ void BevelButton::draw(wxDC &dc, const wxRect &rect) {
    }
    // icon and label centred together
    wxBitmap bmp = icon.GetBitmapFor(this);
+   if (! IsEnabled()) bmp = bmp.ConvertToDisabled();
    wxSize b = bmp.GetLogicalSize();
    wxSize t = dc.GetMultiLineTextExtent(GetLabel());
-   int x = inner.x + (inner.width - (b.x + icon_gap + t.x)) / 2;
+   int gap = GetLabel().empty() ? 0 : icon_gap;   // an icon alone is centred
+   int x = inner.x + (inner.width - (b.x + gap + t.x)) / 2;
    dc.DrawBitmap(bmp, x, inner.y + (inner.height - b.y) / 2, true);
    dc.DrawText(GetLabel(), x + b.x + icon_gap, inner.y + (inner.height - t.y) / 2);
 }
@@ -81,7 +83,7 @@ wxSize BevelButton::DoGetBestSize() const {
    wxSize t = dc.GetMultiLineTextExtent(GetLabel());
    if (icon.IsOk()) {
       wxSize b = icon.GetDefaultSize();
-      t.x += b.x + icon_gap;
+      t.x += b.x + (GetLabel().empty() ? 0 : icon_gap);
       t.y = std::max(t.y, b.y);
    }
    return wxSize(t.x + 2 * (2 + pad_x), std::max(min_height, t.y + 2 * (2 + pad_y)));

@@ -465,6 +465,30 @@ class molecule_class_info_t {
    bool het_include_children = true;
    // Leaves the atoms of states not shown out of bonds_box.
    void apply_heterogeneity_visibility();
+   // Brings the scheme up to date with the atoms: a synthesised one is
+   // remade; otherwise atoms with no node are given one.
+   void het_sync();
+   // Edit Mode of the Heterogeneity Hierarchy window: the scheme as it was.
+   struct het_snapshot_t {
+      coot::heterogeneity::hierarchy_t hierarchy;
+      std::map<mmdb::Atom *, std::string> atom_ids;
+      std::string selected;
+      bool changed = false;
+   };
+   std::shared_ptr<het_snapshot_t> het_edit_snapshot;   // shared: molecules are copied
+   void het_redraw();
+   // For a split: the node of the conformer that was split, and whether it
+   // had no altLoc. Read when the new atoms are inserted.
+   std::string het_split_source_node;
+   bool het_split_source_blank = false;
+   mmdb::Residue *het_split_residue = nullptr;
+   // While new conformers go in: their atoms are placed afterwards, not by het_sync().
+   bool het_placing = false;
+   void het_note_split_source(mmdb::Residue *residue, const std::string &altconf);
+   // After new conformers went into residues: put them in nodes. blank_before
+   // are the atoms of those residues that had no altLoc.
+   void het_place_new_conformers(const std::set<mmdb::Residue *> &residues,
+                                 const std::set<mmdb::Atom *> &blank_before);
    void install_read_model(const coot::model_t &m, const std::string &file_name);
    // a backup has to keep the hierarchy, so it is mmCIF whenever it is written
    bool backup_as_mmcif() const;
@@ -3155,6 +3179,24 @@ public:        //                      public
    //! \a include_children); "" shows every state. Redraws.
    void set_heterogeneity_selection(const std::string &node, bool include_children);
    const std::string &heterogeneity_selected_node() const { return het_selected_node; }
+
+   // Editing the scheme (Heterogeneity Hierarchy window, Residue Info). Each
+   // redraws; failures give the reason in why.
+   void heterogeneity_edit_begin();
+   void heterogeneity_edit_end(bool accept);
+   bool heterogeneity_editing() const { return bool(het_edit_snapshot); }
+   std::string heterogeneity_add_child(const std::string &parent);
+   bool heterogeneity_connect(const std::string &parent, const std::string &child, std::string *why);
+   bool heterogeneity_erase(const std::string &id, bool with_children, std::string *why);
+   bool heterogeneity_rename(const std::string &from, const std::string &to, std::string *why);
+   void heterogeneity_set_node_text(const std::string &id, const std::string &field,
+                                    const std::string &value);
+   void heterogeneity_set_node_logic(const std::string &id, const std::vector<std::string> &excluded);
+   // A new node under the root, for an id typed in Residue Info.
+   void heterogeneity_create_node(const std::string &id);
+   // Put atoms in nodes: (atom, node id).
+   void heterogeneity_set_atom_nodes(const std::vector<std::pair<coot::atom_spec_t, std::string> > &v);
+   std::string heterogeneity_atom_node(mmdb::Atom *at);
    bool heterogeneity_include_children() const { return het_include_children; }
    //! Why the scheme of the file last read could not be used; empty if it
    //! could, or if there was none.

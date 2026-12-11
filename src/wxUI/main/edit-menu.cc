@@ -14,6 +14,7 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/grid.h>
+#include <wx/msgdlg.h>
 #include <wx/choice.h>
 #include <wx/dialog.h>
 #include <wx/notebook.h>
@@ -30,6 +31,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -465,11 +467,12 @@ public:
 private:
    bandicoot_residue_info info;
    wxStaticText *molecule_label, *residue_label;
-   wxCheckBox *occ_all, *occ_alt, *b_all, *rename;
+   wxCheckBox *occ_all, *occ_alt, *b_all, *rename, *assign;
    wxTextCtrl *occ_alt_conf, *rename_from, *rename_to, *master_occ, *master_b;
+   wxTextCtrl *assign_alt_conf, *assign_node;
    wxScrolledWindow *atom_list;
    wxStaticBoxSizer *chi_box;
-   struct Row { wxTextCtrl *occ, *b, *alt_conf; };
+   struct Row { wxTextCtrl *occ, *b, *alt_conf, *node; };
    std::vector<Row> rows;
 
    wxSizer *master_atom() {
@@ -482,6 +485,9 @@ private:
       rename = new wxCheckBox(sb, wxID_ANY, "Rename Alt-conf from");
       rename_from = entry(sb, 30);
       rename_to = entry(sb, 30);
+      assign = new wxCheckBox(sb, wxID_ANY, "Assign alt. conf.");
+      assign_alt_conf = entry(sb, 30);
+      assign_node = entry(sb, 50);
       master_occ = entry(sb, 120, "1.00");
       master_b = entry(sb, 120, two_places(info.default_b_factor));
 
@@ -490,6 +496,9 @@ private:
       box->Add(b_all, 0, wxBOTTOM, 4);
       box->Add(row_of({ { rename, 0 }, { rename_from, 0 },
                         { new wxStaticText(sb, wxID_ANY, "to"), 0 }, { rename_to, 0 } }),
+               0, wxBOTTOM, 4);
+      box->Add(row_of({ { assign, 0 }, { assign_alt_conf, 0 },
+                        { new wxStaticText(sb, wxID_ANY, "to hierarchy node"), 0 }, { assign_node, 0 } }),
                0, wxBOTTOM, 6);
       wxFlexGridSizer *values = new wxFlexGridSizer(2, 2, 2, 12);
       values->Add(new wxStaticText(sb, wxID_ANY, "Occupancy"), 0, wxALIGN_CENTER);
@@ -498,7 +507,7 @@ private:
       values->Add(master_b, 0, wxEXPAND);
       box->Add(values, 0, wxALIGN_RIGHT);
 
-      for (wxCheckBox *b : { occ_all, occ_alt, b_all, rename })
+      for (wxCheckBox *b : { occ_all, occ_alt, b_all, rename, assign })
          b->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) { sync_master(); spread_occupancy(); spread_b_factor(); });
       master_occ->Bind(wxEVT_TEXT, [this](wxCommandEvent &) { spread_occupancy(); });
       occ_alt_conf->Bind(wxEVT_TEXT, [this](wxCommandEvent &) { spread_occupancy(); });
@@ -513,6 +522,8 @@ private:
       master_b->Enable(b_all->IsChecked());
       rename_from->Enable(rename->IsChecked());
       rename_to->Enable(rename->IsChecked());
+      assign_alt_conf->Enable(assign->IsChecked());
+      assign_node->Enable(assign->IsChecked());
    }
 
    // The master values go into the atom rows as they are typed (or ticked).
@@ -537,18 +548,21 @@ private:
 
       atom_list->DestroyChildren();
       rows.clear();
-      wxFlexGridSizer *grid = new wxFlexGridSizer(5, 4, 6);
+      wxFlexGridSizer *grid = new wxFlexGridSizer(7, 4, 6);
       for (const bandicoot_residue_atom &a : info.atoms) {
          Row r;
          r.occ = entry(atom_list, 90, two_places(a.occupancy));
          r.b = entry(atom_list, 90, two_places(a.b_factor));
          r.alt_conf = entry(atom_list, 50, wxString::FromUTF8(a.alt_conf));
+         r.node = entry(atom_list, 50, wxString::FromUTF8(a.node));
          grid->Add(new wxStaticText(atom_list, wxID_ANY, wxString::FromUTF8(a.label)), 0,
                    wxALIGN_CENTER_VERTICAL | wxALIGN_RIGHT);
          grid->Add(r.occ, 0, wxALIGN_CENTER_VERTICAL);
          grid->Add(r.b, 0, wxALIGN_CENTER_VERTICAL);
          grid->Add(new wxStaticText(atom_list, wxID_ANY, "Alt-conf:"), 0, wxALIGN_CENTER_VERTICAL);
          grid->Add(r.alt_conf, 0, wxALIGN_CENTER_VERTICAL);
+         grid->Add(new wxStaticText(atom_list, wxID_ANY, "Node:"), 0, wxALIGN_CENTER_VERTICAL);
+         grid->Add(r.node, 0, wxALIGN_CENTER_VERTICAL);
          rows.push_back(r);
       }
       wxBoxSizer *pad = new wxBoxSizer(wxVERTICAL);
@@ -579,6 +593,40 @@ private:
             if (cur == from) r.alt_conf->ChangeValue(to);
          }
       }
+      // every atom of an alt conf to a node
+      if (assign->IsChecked()) {
+         wxString alt = assign_alt_conf->GetValue(), to = assign_node->GetValue();
+         alt.Replace(" ", ""); to.Replace(" ", "");
+         bool found = false;
+         for (Row &r : rows) {
+            wxString cur = r.alt_conf->GetValue();
+            cur.Replace(" ", "");
+            if (cur == alt) { r.node->ChangeValue(to); found = true; }
+         }
+         if (! found) {
+            std::cout << "WARNING:: Residue Info: no alt conf \"" << alt.utf8_string()
+                      << "\" in this residue" << std::endl;
+            wxMessageDialog d(this, "No alt. conf. " + alt + " in this residue.", "Residue Info",
+                              wxOK | wxICON_ERROR);
+            d.ShowModal();
+            return;
+         }
+      }
+      // a node that does not exist yet is made on request
+      std::set<std::string> asked;
+      for (Row &r : rows) {
+         wxString v = r.node->GetValue();
+         v.Replace(" ", "");
+         r.node->ChangeValue(v);
+         std::string id = v.utf8_string();
+         if (id.empty() || asked.count(id) || bandicoot_core_het_has_node(info.imol, id)) continue;
+         asked.insert(id);
+         wxMessageDialog d(this, "Hierarchy node " + v + " does not exist.", "Residue Info",
+                           wxOK | wxCANCEL | wxICON_WARNING);
+         d.SetOKCancelLabels("Create New Node", "Cancel");
+         if (d.ShowModal() != wxID_OK) return;
+         bandicoot_core_het_create_node(info.imol, id);
+      }
       // a value that does not read as a number is left as it was
       std::vector<bandicoot_residue_atom> after = info.atoms;
       for (size_t i = 0; i < rows.size() && i < after.size(); i++) {
@@ -586,6 +634,7 @@ private:
          if (rows[i].occ->GetValue().ToCDouble(&v)) after[i].occupancy = float(v);
          if (rows[i].b->GetValue().ToCDouble(&v)) after[i].b_factor = float(v);
          after[i].alt_conf = rows[i].alt_conf->GetValue().utf8_string();
+         after[i].node = rows[i].node->GetValue().utf8_string();
       }
       bandicoot_core_apply_atom_edits(info.imol, info.atoms, after);
 

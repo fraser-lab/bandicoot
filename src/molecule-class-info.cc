@@ -5269,6 +5269,24 @@ molecule_class_info_t::insert_coords_change_altconf(const atom_selection_contain
 //    std::cout << "DEBUG:: IN insert_coords_change_altconf" << std::endl;
    make_backup();
 
+   // the residues getting a conformer, and which of their atoms had none
+   bool het_live = het_hierarchy.should_write();
+   std::set<mmdb::Residue *> het_residues;
+   std::set<mmdb::Atom *> het_blank_before;
+   if (het_live) {
+      het_sync();
+      for (int i=0; i<asc.n_selected_atoms; i++) {
+         mmdb::Atom *a = asc.atom_selection[i];
+         mmdb::Residue *r = get_residue(a->GetChainID(), a->GetSeqNum(), a->GetInsCode());
+         if (! r || ! het_residues.insert(r).second) continue;
+         mmdb::PPAtom r_atoms = nullptr;
+         int n = 0;
+         r->GetAtomTable(r_atoms, n);
+         for (int j=0; j<n; j++)
+            if (r_atoms[j] && std::string(r_atoms[j]->altLoc).empty()) het_blank_before.insert(r_atoms[j]);
+      }
+   }
+
    // OK if we were from a shelx ins file, then we have to create a
    // new FVAR for this new alt conf thingy.
    int shelx_occ_fvar_number = -1;
@@ -5366,8 +5384,14 @@ molecule_class_info_t::insert_coords_change_altconf(const atom_selection_contain
       }
       atom_sel.mol->DeleteSelection(selHnd);
    }
+   het_placing = het_live;
    insert_coords_atoms_into_residue_internal(asc, shelx_occ_fvar_number);
-
+   het_placing = false;
+   if (het_live) {
+      het_place_new_conformers(het_residues, het_blank_before);
+      make_bonds_type_checked();
+   }
+   het_split_residue = nullptr;
 }
 
 // In this instance, we don't want to install a whole residue, we want
@@ -8111,7 +8135,7 @@ molecule_class_info_t::install_read_model(const coot::model_t &m,
 
 coot::model_t
 molecule_class_info_t::model_for_io() {
-   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   het_sync();
    coot::model_t m;
    m.atom_sel = atom_sel;
    m.doc = mmcif_doc;
@@ -8122,7 +8146,7 @@ molecule_class_info_t::model_for_io() {
 
 std::vector<std::string>
 molecule_class_info_t::heterogeneity_node_order() {
-   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   het_sync();
    return coot::heterogeneity::node_order(het_hierarchy);
 }
 
@@ -8135,7 +8159,7 @@ molecule_class_info_t::heterogeneity_node_colour(int index_in_order) {
 std::map<std::string, int>
 molecule_class_info_t::heterogeneity_atom_counts() {
    std::map<std::string, int> counts;
-   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   het_sync();
    int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
    for (int i = 0; h > 0 && i < atom_sel.n_selected_atoms; i++) {
       std::string id = coot::heterogeneity::atom_id(atom_sel.atom_selection[i], h);
@@ -8151,6 +8175,222 @@ molecule_class_info_t::set_heterogeneity_selection(const std::string &node, bool
    het_include_children = include_children;
    make_bonds_type_checked();
    graphics_info_t::graphics_draw();
+}
+
+void
+molecule_class_info_t::het_sync() {
+   if (! atom_sel.mol) return;
+   if (! het_hierarchy.should_write()) {
+      coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+      return;
+   }
+   if (het_placing) return;
+   if (coot::heterogeneity::assign_missing_ids(het_hierarchy, atom_sel.mol))
+      coot::heterogeneity::logic_sweep(het_hierarchy);
+}
+
+void
+molecule_class_info_t::het_redraw() {
+   if (het_edit_snapshot) het_edit_snapshot->changed = true;
+   make_bonds_type_checked();
+   graphics_info_t::graphics_draw();
+}
+
+void
+molecule_class_info_t::heterogeneity_edit_begin() {
+   het_sync();
+   het_edit_snapshot.reset(new het_snapshot_t);
+   het_edit_snapshot->hierarchy = het_hierarchy;
+   het_edit_snapshot->selected = het_selected_node;
+   int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   for (int i = 0; i < atom_sel.n_selected_atoms; i++)
+      het_edit_snapshot->atom_ids[atom_sel.atom_selection[i]] =
+         coot::heterogeneity::atom_id(atom_sel.atom_selection[i], h);
+}
+
+void
+molecule_class_info_t::heterogeneity_edit_end(bool accept) {
+   if (! het_edit_snapshot) return;
+   std::shared_ptr<het_snapshot_t> snap = het_edit_snapshot;
+   het_edit_snapshot.reset();
+   if (accept) {
+      if (snap->changed) have_unsaved_changes_flag = 1;
+      return;
+   }
+   het_hierarchy = snap->hierarchy;
+   het_selected_node = snap->selected;
+   // only atoms that are still there; the model may have changed meanwhile
+   for (int i = 0; i < atom_sel.n_selected_atoms; i++) {
+      mmdb::Atom *at = atom_sel.atom_selection[i];
+      auto it = snap->atom_ids.find(at);
+      if (it != snap->atom_ids.end())
+         coot::heterogeneity::set_atom_id(atom_sel.mol, at, it->second);
+   }
+   make_bonds_type_checked();
+   graphics_info_t::graphics_draw();
+}
+
+std::string
+molecule_class_info_t::heterogeneity_add_child(const std::string &parent) {
+   het_sync();
+   std::string id = coot::heterogeneity::add_child(het_hierarchy, parent);
+   if (! id.empty()) het_redraw();
+   return id;
+}
+
+bool
+molecule_class_info_t::heterogeneity_connect(const std::string &parent, const std::string &child,
+                                             std::string *why) {
+   het_sync();
+   bool ok = coot::heterogeneity::connect(het_hierarchy, parent, child, why);
+   if (ok) het_redraw();
+   return ok;
+}
+
+bool
+molecule_class_info_t::heterogeneity_erase(const std::string &id, bool with_children, std::string *why) {
+   het_sync();
+   std::set<std::string> going = with_children ? coot::heterogeneity::subtree(het_hierarchy, id)
+                                               : std::set<std::string>{ id };
+   bool ok = coot::heterogeneity::erase(het_hierarchy, atom_sel.mol, id, with_children, why);
+   if (ok) {
+      if (going.count(het_selected_node)) het_selected_node.clear();
+      het_redraw();
+   }
+   return ok;
+}
+
+bool
+molecule_class_info_t::heterogeneity_rename(const std::string &from, const std::string &to,
+                                            std::string *why) {
+   het_sync();
+   bool ok = coot::heterogeneity::rename(het_hierarchy, atom_sel.mol, from, to, why);
+   if (ok) {
+      if (het_selected_node == from) het_selected_node = to;
+      het_redraw();
+   }
+   return ok;
+}
+
+void
+molecule_class_info_t::heterogeneity_set_node_text(const std::string &id, const std::string &field,
+                                                   const std::string &value) {
+   het_sync();
+   coot::heterogeneity::set_node_text(het_hierarchy, id, field, value);
+   if (het_edit_snapshot) het_edit_snapshot->changed = true;
+}
+
+void
+molecule_class_info_t::heterogeneity_set_node_logic(const std::string &id,
+                                                    const std::vector<std::string> &excluded) {
+   het_sync();
+   coot::heterogeneity::set_node_logic(het_hierarchy, id, excluded);
+   if (het_edit_snapshot) het_edit_snapshot->changed = true;
+}
+
+void
+molecule_class_info_t::heterogeneity_create_node(const std::string &id) {
+   het_sync();
+   if (id.empty() || het_hierarchy.has_node(id)) return;
+   std::string root;
+   for (const coot::heterogeneity::node_t &n : het_hierarchy.nodes)
+      if (n.is_root() && ! n.id.is_null()) { root = n.id.text; break; }
+   coot::heterogeneity::add_node(het_hierarchy, id, root);
+   coot::heterogeneity::logic_sweep(het_hierarchy);
+   have_unsaved_changes_flag = 1;
+   het_redraw();
+}
+
+void
+molecule_class_info_t::heterogeneity_set_atom_nodes(const std::vector<std::pair<coot::atom_spec_t, std::string> > &v) {
+   het_sync();
+   bool any = false;
+   for (const auto &p : v) {
+      mmdb::Atom *at = get_atom(p.first);
+      if (! at || p.second.empty()) continue;
+      coot::heterogeneity::set_atom_id(atom_sel.mol, at, p.second);
+      any = true;
+   }
+   if (! any) return;
+   het_hierarchy.edited = true;   // a synthesised scheme is no longer remade
+   have_unsaved_changes_flag = 1;
+   het_redraw();
+}
+
+std::string
+molecule_class_info_t::heterogeneity_atom_node(mmdb::Atom *at) {
+   het_sync();
+   return coot::heterogeneity::atom_id(at, coot::heterogeneity::atom_id_handle(atom_sel.mol));
+}
+
+void
+molecule_class_info_t::het_place_new_conformers(const std::set<mmdb::Residue *> &residues,
+                                                const std::set<mmdb::Atom *> &blank_before) {
+   int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   bool made = false;
+   for (mmdb::Residue *r : residues) {
+      mmdb::PPAtom r_atoms = nullptr;
+      int n = 0;
+      r->GetAtomTable(r_atoms, n);
+
+      // the conformer that was split: noted by the split, else guessed
+      std::string source;
+      bool source_blank = false;
+      if (r == het_split_residue) {
+         source = het_split_source_node;
+         source_blank = het_split_source_blank;
+      } else {
+         for (int i = 0; i < n && source.empty(); i++)
+            if (r_atoms[i] && blank_before.count(r_atoms[i])) {
+               source = coot::heterogeneity::atom_id(r_atoms[i], h);
+               source_blank = true;
+            }
+         for (int i = 0; i < n && source.empty(); i++)
+            if (r_atoms[i] && ! std::string(r_atoms[i]->altLoc).empty())
+               source = coot::heterogeneity::atom_id(r_atoms[i], h);
+      }
+      // new nodes go under the split conformer's node if it had no altLoc,
+      // else beside it
+      std::string parent = source;
+      if (! source_blank) {
+         std::string up = coot::heterogeneity::parent_of(het_hierarchy, source);
+         if (! up.empty()) parent = up;
+      }
+
+      // by altLoc: the atoms just made (no id) and those that just got one
+      std::map<std::string, std::vector<mmdb::Atom *> > groups;
+      for (int i = 0; i < n; i++) {
+         mmdb::Atom *at = r_atoms[i];
+         if (! at) continue;
+         std::string alt = at->altLoc;
+         if (alt.empty()) continue;
+         if (coot::heterogeneity::atom_id(at, h).empty() || blank_before.count(at))
+            groups[alt].push_back(at);
+      }
+      for (const auto &g : groups)
+         if (coot::heterogeneity::place_conformer(het_hierarchy, atom_sel.mol, g.second, g.first, parent))
+            made = true;
+      h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   }
+   if (made) coot::heterogeneity::logic_sweep(het_hierarchy);
+}
+
+void
+molecule_class_info_t::het_note_split_source(mmdb::Residue *residue, const std::string &altconf) {
+   het_split_residue = residue;
+   het_split_source_blank = altconf.empty();
+   het_split_source_node.clear();
+   if (! residue) return;
+   het_sync();
+   int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   mmdb::PPAtom atoms = nullptr;
+   int n = 0;
+   residue->GetAtomTable(atoms, n);
+   for (int i = 0; i < n; i++)
+      if (atoms[i] && altconf == atoms[i]->altLoc) {
+         het_split_source_node = coot::heterogeneity::atom_id(atoms[i], h);
+         break;
+      }
 }
 
 namespace {
@@ -8171,7 +8411,7 @@ void
 molecule_class_info_t::apply_heterogeneity_visibility() {
 
    if (het_selected_node.empty() || ! atom_sel.mol) return;
-   coot::heterogeneity::sync_flat(het_hierarchy, atom_sel.mol);
+   het_sync();
    std::set<std::string> shown =
       coot::heterogeneity::visible_nodes(het_hierarchy, het_selected_node, het_include_children);
    int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);

@@ -373,6 +373,7 @@ bool bandicoot_core_renumber_residues(const bandicoot_renumber &request);
 struct bandicoot_residue_atom {
    std::string label;            // "B/209 HIS/ N  "
    std::string chain, ins_code, atom_name, alt_conf;
+   std::string node;             // heterogeneity node
    int resno = 0;
    float occupancy = 1.0f, b_factor = 0.0f;
 };
@@ -392,7 +393,7 @@ void bandicoot_core_set_residue_info_view(const bandicoot_residue_info_view &vie
 // The residue as it is now (false if it has gone).
 bool bandicoot_core_residue_info(int imol, const std::string &chain, int resno,
                                  const std::string &ins_code, bandicoot_residue_info &info);
-// after: before's atoms with their occupancy, B-factor and alt conf edited.
+// after: before's atoms with their occupancy, B-factor, alt conf and node edited.
 void bandicoot_core_apply_atom_edits(int imol, const std::vector<bandicoot_residue_atom> &before,
                                      const std::vector<bandicoot_residue_atom> &after);
 
@@ -667,9 +668,28 @@ struct bandicoot_heterogeneity {
    std::vector<bandicoot_het_rule> rules;
    std::string selected;         // the state shown, "" for all
    bool include_children = true;
+   bool editing = false;         // in Edit Mode
+   bool logic_hand_edited = false;  // the next tree edit replaces the logic
+   std::vector<std::string> free_ids;  // letters not in use as node ids
 };
 bandicoot_heterogeneity bandicoot_core_heterogeneity(int imol);
 void bandicoot_core_set_heterogeneity_selection(int imol, const std::string &node, bool include_children);
+// Editing the scheme. Edit Mode keeps the scheme as it was, for Cancel.
+// Failures return false with the reason in why.
+void bandicoot_core_het_edit_begin(int imol);
+void bandicoot_core_het_edit_end(int imol, bool accept);
+std::string bandicoot_core_het_add_child(int imol, const std::string &parent);
+bool bandicoot_core_het_connect(int imol, const std::string &parent, const std::string &child,
+                                std::string &why);
+bool bandicoot_core_het_erase(int imol, const std::string &id, bool with_children, std::string &why);
+bool bandicoot_core_het_rename(int imol, const std::string &from, const std::string &to,
+                               std::string &why);
+void bandicoot_core_het_set_node_text(int imol, const std::string &id, const std::string &field,
+                                      const std::string &value);
+void bandicoot_core_het_set_node_logic(int imol, const std::string &id,
+                                       const std::vector<std::string> &excluded);
+bool bandicoot_core_het_has_node(int imol, const std::string &id);
+void bandicoot_core_het_create_node(int imol, const std::string &id);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues
