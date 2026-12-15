@@ -137,6 +137,7 @@ namespace coot {
          std::vector<atom_pos_t> heavy_atoms; // for the connectivity comparison
          residue_ref_t() : res_no(mmdb::MinInt4) {}
          bool ok() const { return res_no != mmdb::MinInt4; }
+         std::vector<std::string> heavy_atom_names() const; // sorted, unique
          // An mmdb CID for this residue, for new_molecule_by_atom_selection().
          std::string atom_selection_string() const;
          std::string label() const; // "A/101" -- for a message
@@ -198,6 +199,9 @@ namespace coot {
       // The decider: name sets conflict, the shared atoms are bonded
       // differently, or they are mirror images. Use this rather than any one
       // test alone -- each is blind to what the others catch.
+      //
+      // Hydrogens take no part: their names depend on the program that added
+      // them, so two copies of one ligand may name them differently.
       //
       // NOTE: there is NO test that separates "two different molecules" from
       // "two copies, one missing an atom" in every case, and this one does not
@@ -283,6 +287,24 @@ namespace coot {
       std::vector<std::string>
       comp_ids_matching_dictionary(mmdb::Manager *mol,
                                    const dictionary_residue_restraints_t &dict);
+
+      // --------------------------------------------- hydrogen names in a merge
+
+      // Rename the hydrogens of comp_id in mol to match the copies of it that
+      // it is about to join, so that one dictionary restrains them all.
+      //
+      // The names come from a copy in others (which must agree with dict, if
+      // there is one), else from dict, which may be null. Hydrogens are paired
+      // through their parent atoms, and by geometry where a parent has several.
+      // A residue is renamed completely or not at all: not if it is a different
+      // molecule, or if any parent has a different number of hydrogens.
+      //
+      // Returns the number of residues changed; messages are for the console.
+      int match_hydrogen_names(mmdb::Manager *mol,
+                               const std::vector<mmdb::Manager *> &others,
+                               const std::string &comp_id,
+                               const dictionary_residue_restraints_t *dict,
+                               std::vector<std::string> &messages);
 
       // ------------------------------------------------------- dictionary cover
 

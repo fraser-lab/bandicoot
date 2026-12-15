@@ -2024,6 +2024,15 @@ int resolve_placeholder_collisions_on_load(int imol);
 //! another copy that is only masquerading as the same thing.
 std::string dictionary_coverage_message(int imol, const std::string &comp_id);
 
+//! \brief 1 to generate restraints for comp_id, 0 if the user declined.
+//!
+//! Reports comp_id describing more than one chemistry in imol on the console,
+//! and asks only if those warnings are turned on in Preferences.
+int generate_restraints_despite_name_clash(int imol, const std::string &comp_id);
+
+//! \brief 1 if comp_id has a dictionary naming all its non-hydrogen atoms in imol, else 0.
+int dictionary_covers_heavy_atoms(int imol, const std::string &comp_id);
+
 //! \brief An atom selection for the most complete copy of comp_id in imol.
 //!
 //! Restraint generation derives from a single representative residue rather

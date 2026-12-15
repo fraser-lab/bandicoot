@@ -1500,12 +1500,12 @@ private:
       // every answer is saved with the rest; an "ask" question that cannot
       // apply is greyed, not hidden, so the tab does not jump about
       auto answers = std::make_shared<std::vector<YesNo>>();
-      auto boxes = std::make_shared<std::vector<wxStaticBox *>>(5, nullptr);
+      auto boxes = std::make_shared<std::vector<wxStaticBox *>>(6, nullptr);
       auto sync = [answers, boxes]() {
          const std::vector<YesNo> &a = *answers;
          bandicoot_core_set_ligand_behaviour(a[0].yes->GetValue(), a[1].yes->GetValue(), a[2].yes->GetValue(),
-                                             a[3].yes->GetValue(), a[4].yes->GetValue());
-         (*boxes)[1]->Enable(! a[0].yes->GetValue());
+                                             a[3].yes->GetValue(), a[4].yes->GetValue(), a[5].yes->GetValue());
+         (*boxes)[1]->Enable(! a[0].yes->GetValue() && a[5].yes->GetValue());
          (*boxes)[3]->Enable(! a[2].yes->GetValue());
       };
       const char *questions[] = {
@@ -1513,9 +1513,10 @@ private:
          "Ask before renaming?",
          "Generate missing ligand restraints automatically?",
          "Ask before generating restraints?",
-         "Apply Loaded mmCIF Restraints to All Molecules?"
+         "Apply Loaded mmCIF Restraints to All Molecules?",
+         "Warn about different ligands with the same name?"
       };
-      for (int i = 0; i < 5; i++)
+      for (int i = 0; i < 6; i++)
          answers->push_back(yes_no(page, col, questions[i], [sync](bool) { sync(); }, "Yes", "No", true,
                                    &(*boxes)[i]));
       col->Add(new wxStaticText(page, wxID_ANY,
@@ -1532,7 +1533,8 @@ private:
          a[2].set(p.auto_generate);
          a[3].set(p.ask_generate);
          a[4].set(p.apply_restraints_to_all);
-         (*boxes)[1]->Enable(! p.auto_rename);
+         a[5].set(p.check_names);
+         (*boxes)[1]->Enable(! p.auto_rename && p.check_names);
          (*boxes)[3]->Enable(! p.auto_generate);
       });
       return { page, "Ligands" };
@@ -1625,7 +1627,7 @@ private:
       bandicoot_core_set_pandda_config(o.pandda_cifs_dir, o.pandda_split);
       bandicoot_core_set_pandda_basic(o.pandda_basic);
       bandicoot_core_set_ligand_behaviour(o.auto_rename, o.ask_rename, o.auto_generate, o.ask_generate,
-                                          o.apply_restraints_to_all);
+                                          o.apply_restraints_to_all, o.check_names);
       bandicoot_core_set_clipping(o.clipping);
       bandicoot_core_set_crosshairs(o.crosshairs);
       bandicoot_core_set_label_on_recentre(o.label_on_recentre);

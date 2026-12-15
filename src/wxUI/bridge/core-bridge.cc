@@ -831,10 +831,19 @@ int bandicoot_core_merge_target_default() {
    return is_valid_model_molecule(imol) ? imol : first_coords_imol();
 }
 
+// in c-interface-build.cc
+std::string bandicoot_merge_comp_id_clashes(const std::vector<int> &add_molecules, int imol);
+std::pair<int, std::vector<merge_molecule_results_info_t> >
+bandicoot_merge_molecules_unchecked(const std::vector<int> &add_molecules, int imol);
+
+std::string bandicoot_core_merge_name_clashes(const std::vector<int> &add, int into) {
+   return bandicoot_merge_comp_id_clashes(add, into);
+}
+
 void bandicoot_core_merge_molecules(const std::vector<int> &add, int into) {
    if (add.empty() || ! is_valid_model_molecule(into)) return;
    graphics_info_t::merge_molecules_master_molecule = into;
-   if (merge_molecules_by_vector(add, into).first)
+   if (bandicoot_merge_molecules_unchecked(add, into).first)
       graphics_draw();
 }
 
@@ -1691,9 +1700,11 @@ void bandicoot_write_pandda_config(const std::string &cifs_dir, bool split);
 int bandicoot_load_pandda_uimode();
 void bandicoot_save_pandda_uimode(int mode);
 void bandicoot_load_ligand_behaviour(int *auto_rename, int *show_rename,
-                                     int *auto_generate, int *show_generate, int *apply_all);
+                                     int *auto_generate, int *show_generate, int *apply_all,
+                                     int *check_names);
 void bandicoot_write_ligand_behaviour(int auto_rename, int show_rename,
-                                      int auto_generate, int show_generate, int apply_all);
+                                      int auto_generate, int show_generate, int apply_all,
+                                      int check_names);
 
 bandicoot_rgb bandicoot_core_default_font_colour() {
    bandicoot_rgb c;
@@ -1725,12 +1736,15 @@ bandicoot_other_preferences bandicoot_core_other_preferences() {
    bandicoot_read_pandda_config(p.pandda_cifs_dir, p.pandda_split);
    p.pandda_basic = bandicoot_load_pandda_uimode() == 1;
    int auto_rename = 0, show_rename = 1, auto_generate = 0, show_generate = 1, apply_all = 0;
-   bandicoot_load_ligand_behaviour(&auto_rename, &show_rename, &auto_generate, &show_generate, &apply_all);
+   int check_names = 0;
+   bandicoot_load_ligand_behaviour(&auto_rename, &show_rename, &auto_generate, &show_generate, &apply_all,
+                                   &check_names);
    p.auto_rename = auto_rename;
    p.ask_rename = show_rename;
    p.auto_generate = auto_generate;
    p.ask_generate = show_generate;
    p.apply_restraints_to_all = apply_all;
+   p.check_names = check_names;
    p.clipping = graphics_info_t::clipping_front;
    p.crosshairs = graphics_info_t::draw_crosshairs_flag != 0;
    p.label_on_recentre = graphics_info_t::label_atom_on_recentre_flag != 0;
@@ -1772,6 +1786,7 @@ bandicoot_other_preferences bandicoot_core_other_preference_defaults() {
    d.auto_generate = false;
    d.ask_generate = true;
    d.apply_restraints_to_all = false;
+   d.check_names = false;
    d.clipping = default_float(PREFERENCES_CLIPPING, 0.0f);
    d.crosshairs = default_int(PREFERENCES_CROSSHAIRS, 0) != 0;
    d.label_on_recentre = default_int(PREFERENCES_LABEL_ON_RECENTRE, 1) != 0;
@@ -1885,9 +1900,10 @@ void bandicoot_core_set_pandda_basic(bool basic) {
 }
 
 void bandicoot_core_set_ligand_behaviour(bool auto_rename, bool ask_rename, bool auto_generate,
-                                         bool ask_generate, bool apply_restraints_to_all) {
+                                         bool ask_generate, bool apply_restraints_to_all,
+                                         bool check_names) {
    bandicoot_write_ligand_behaviour(auto_rename, ask_rename, auto_generate, ask_generate,
-                                    apply_restraints_to_all);
+                                    apply_restraints_to_all, check_names);
 }
 
 // ---- Edit menu: Residue Info

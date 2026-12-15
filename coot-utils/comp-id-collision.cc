@@ -503,9 +503,17 @@ namespace coot {
          return false;
       }
 
+      std::vector<std::string> residue_ref_t::heavy_atom_names() const {
+
+         std::set<std::string> names;
+         for (unsigned int i=0; i<heavy_atoms.size(); i++)
+            names.insert(heavy_atoms[i].name);
+         return sorted_unique(names);
+      }
+
       bool chemistries_conflict(const residue_ref_t &a, const residue_ref_t &b) {
 
-         if (atom_name_sets_conflict(a.atom_names, b.atom_names)) return true;
+         if (atom_name_sets_conflict(a.heavy_atom_names(), b.heavy_atom_names())) return true;
          if (connectivity_differs(a, b)) return true;
          return chirality_differs(a, b);
       }
@@ -513,12 +521,12 @@ namespace coot {
       std::string collision_t::message() const {
 
          std::ostringstream o;
-         o << comp_id << " describes more than one chemistry in this molecule: "
-           << a.label() << " has " << a.atom_names.size() << " atoms and "
-           << b.label() << " has " << b.atom_names.size() << ", ";
+         o << comp_id << " describes more than one chemistry: "
+           << a.label() << " has " << a.heavy_atoms.size() << " non-hydrogen atoms and "
+           << b.label() << " has " << b.heavy_atoms.size() << ", ";
          // Say WHICH test objected: the two mean quite different things to
          // anyone trying to work out whether we are right.
-         if (atom_name_sets_conflict(a.atom_names, b.atom_names))
+         if (atom_name_sets_conflict(a.heavy_atom_names(), b.heavy_atom_names()))
             o << "with names that do not match";
          else if (connectivity_differs(a, b))
             o << "and their shared atoms are bonded differently";
@@ -631,6 +639,305 @@ namespace coot {
             }
          }
          return v;
+      }
+
+      // --------------------------------------------- hydrogen names in a merge
+
+      namespace {
+
+         // Further than any bond to hydrogen, nearer than any contact.
+         const double H_PARENT_MAX_DIST = 1.5;
+
+         class named_atom_t {
+         public:
+            std::string name_4c;
+            bool has_pos;
+            clipper::Coord_orth pos;
+            named_atom_t() : has_pos(false), pos(0,0,0) {}
+         };
+
+         // Atoms by trimmed name, and which heavy atom each hydrogen is on.
+         class named_ligand_t {
+         public:
+            bool ok;
+            std::map<std::string, named_atom_t> atoms;
+            std::map<std::string, std::set<std::string> > heavy_neighbours;
+            std::map<std::string, std::vector<std::string> > hydrogens;
+            named_ligand_t() : ok(false) {}
+         };
+
+         bool is_hydrogen_element(const std::string &element) {
+            const std::string el = upcase(trim(element));
+            return (el == "H" || el == "D");
+         }
+
+         // In the order of residues_of_comp_id().
+         std::vector<mmdb::Residue *> residue_pointers(mmdb::Manager *mol,
+                                                       const std::string &comp_id) {
+            std::vector<mmdb::Residue *> v;
+            for (int imod=1; imod<=mol->GetNumberOfModels(); imod++) {
+               mmdb::Model *model_p = mol->GetModel(imod);
+               if (! model_p) continue;
+               for (int ich=0; ich<model_p->GetNumberOfChains(); ich++) {
+                  mmdb::Chain *chain_p = model_p->GetChain(ich);
+                  if (! chain_p) continue;
+                  for (int ires=0; ires<chain_p->GetNumberOfResidues(); ires++) {
+                     mmdb::Residue *residue_p = chain_p->GetResidue(ires);
+                     if (residue_p && trim(residue_p->GetResName()) == comp_id)
+                        v.push_back(residue_p);
+                  }
+               }
+            }
+            return v;
+         }
+
+         named_ligand_t named_ligand_from_residue(mmdb::Residue *residue_p,
+                                                  const residue_ref_t &ref) {
+            named_ligand_t lig;
+            std::vector<std::string> h_names;
+            mmdb::PPAtom residue_atoms = 0;
+            int n_residue_atoms = 0;
+            residue_p->GetAtomTable(residue_atoms, n_residue_atoms);
+            for (int iat=0; iat<n_residue_atoms; iat++) {
+               mmdb::Atom *at = residue_atoms[iat];
+               if (! at || at->isTer()) continue;
+               const std::string name = trim(at->name);
+               if (name.empty() || lig.atoms.find(name) != lig.atoms.end()) continue;
+               named_atom_t a;
+               a.name_4c = at->name;
+               a.has_pos = true;
+               a.pos = clipper::Coord_orth(at->x, at->y, at->z);
+               lig.atoms[name] = a;
+               if (is_hydrogen_element(at->element)) h_names.push_back(name);
+            }
+
+            const std::vector<std::string> heavy_v = ref.heavy_atom_names();
+            const std::set<std::string> heavy(heavy_v.begin(), heavy_v.end());
+            const std::map<std::string, std::vector<std::string> > nbrs =
+               neighbours_restricted(ref.heavy_atoms, heavy);
+            std::map<std::string, std::vector<std::string> >::const_iterator it;
+            for (it=nbrs.begin(); it!=nbrs.end(); ++it)
+               lig.heavy_neighbours[it->first].insert(it->second.begin(), it->second.end());
+
+            for (unsigned int i=0; i<h_names.size(); i++) {
+               double best = H_PARENT_MAX_DIST;
+               std::string parent;
+               for (unsigned int j=0; j<heavy_v.size(); j++) {
+                  const double d = clipper::Coord_orth::length(lig.atoms[h_names[i]].pos,
+                                                               lig.atoms[heavy_v[j]].pos);
+                  if (d < best) { best = d; parent = heavy_v[j]; }
+               }
+               if (parent.empty()) return lig; // not ok
+               lig.hydrogens[parent].push_back(h_names[i]);
+            }
+            lig.ok = true;
+            return lig;
+         }
+
+         named_ligand_t named_ligand_from_dictionary(const dictionary_residue_restraints_t &dict) {
+
+            named_ligand_t lig;
+            std::set<std::string> h_names;
+            for (unsigned int i=0; i<dict.atom_info.size(); i++) {
+               const dict_atom &da = dict.atom_info[i];
+               const std::string name = trim(da.atom_id_4c);
+               if (name.empty()) continue;
+               named_atom_t a;
+               a.name_4c = da.atom_id_4c;
+               const std::pair<bool, clipper::Coord_orth> &p =
+                  da.pdbx_model_Cartn_ideal.first ? da.pdbx_model_Cartn_ideal : da.model_Cartn;
+               a.has_pos = p.first;
+               if (p.first) a.pos = p.second;
+               lig.atoms[name] = a;
+               if (is_hydrogen_element(da.type_symbol)) h_names.insert(name);
+            }
+            for (unsigned int i=0; i<dict.bond_restraint.size(); i++) {
+               const std::string a = trim(dict.bond_restraint[i].atom_id_1());
+               const std::string b = trim(dict.bond_restraint[i].atom_id_2());
+               const bool a_is_h = h_names.find(a) != h_names.end();
+               const bool b_is_h = h_names.find(b) != h_names.end();
+               if (a_is_h && b_is_h) continue;
+               if (a_is_h)      lig.hydrogens[b].push_back(a);
+               else if (b_is_h) lig.hydrogens[a].push_back(b);
+               else {
+                  lig.heavy_neighbours[a].insert(b);
+                  lig.heavy_neighbours[b].insert(a);
+               }
+            }
+            lig.ok = true;
+            return lig;
+         }
+
+         double handedness(const clipper::Coord_orth &centre,
+                           const std::vector<clipper::Coord_orth> &h) {
+            return clipper::Coord_orth::dot(h[0]-centre,
+                      clipper::Coord_orth(clipper::Coord_orth::cross(h[1]-centre, h[2]-centre)));
+         }
+
+         // Order ref_h so that each entry is the counterpart of the same entry
+         // of mov_h. Returns false if the geometry cannot tell; the order is
+         // then by name.
+         bool pair_hydrogens(const std::string &parent,
+                             const named_ligand_t &mov, const named_ligand_t &ref,
+                             std::vector<std::string> &mov_h, std::vector<std::string> &ref_h) {
+
+            std::sort(mov_h.begin(), mov_h.end());
+            std::sort(ref_h.begin(), ref_h.end());
+            if (mov_h.size() < 2) return true;
+
+            // Atoms held rigidly to the parent: its neighbours, or with only
+            // one of those, the atoms beyond it.
+            std::set<std::string> frame;
+            frame.insert(parent);
+            std::map<std::string, std::set<std::string> >::const_iterator it =
+               mov.heavy_neighbours.find(parent);
+            if (it != mov.heavy_neighbours.end()) {
+               frame.insert(it->second.begin(), it->second.end());
+               if (it->second.size() == 1) {
+                  std::map<std::string, std::set<std::string> >::const_iterator jt =
+                     mov.heavy_neighbours.find(*it->second.begin());
+                  if (jt != mov.heavy_neighbours.end())
+                     frame.insert(jt->second.begin(), jt->second.end());
+               }
+            }
+
+            std::vector<clipper::Coord_orth> from, to;
+            std::set<std::string>::const_iterator is;
+            for (is=frame.begin(); is!=frame.end(); ++is) {
+               std::map<std::string, named_atom_t>::const_iterator m = mov.atoms.find(*is);
+               std::map<std::string, named_atom_t>::const_iterator r = ref.atoms.find(*is);
+               if (m == mov.atoms.end() || r == ref.atoms.end()) continue;
+               if (! m->second.has_pos || ! r->second.has_pos) continue;
+               from.push_back(m->second.pos);
+               to.push_back(r->second.pos);
+            }
+            for (unsigned int i=0; i<ref_h.size(); i++)
+               if (! ref.atoms.find(ref_h[i])->second.has_pos) return false;
+            if (from.size() < 3) return false;
+
+            const clipper::RTop_orth rtop(from, to);
+            std::vector<clipper::Coord_orth> moved;
+            for (unsigned int i=0; i<mov_h.size(); i++)
+               moved.push_back(mov.atoms.find(mov_h[i])->second.pos.transform(rtop));
+            const clipper::Coord_orth centre = ref.atoms.find(parent)->second.pos;
+
+            std::vector<std::string> trial = ref_h, best;
+            double best_sum = 0.0;
+            do {
+               std::vector<clipper::Coord_orth> r;
+               double sum = 0.0;
+               for (unsigned int i=0; i<trial.size(); i++) {
+                  r.push_back(ref.atoms.find(trial[i])->second.pos);
+                  sum += (r[i] - moved[i]).lengthsq();
+               }
+               // a methyl may be rotated, but never reflected
+               if (trial.size() == 3)
+                  if ((handedness(centre, r) > 0.0) != (handedness(centre, moved) > 0.0))
+                     continue;
+               if (best.empty() || sum < best_sum) { best = trial; best_sum = sum; }
+            } while (std::next_permutation(trial.begin(), trial.end()));
+
+            if (best.empty()) return false;
+            ref_h = best;
+            return true;
+         }
+      }
+
+      int match_hydrogen_names(mmdb::Manager *mol,
+                               const std::vector<mmdb::Manager *> &others,
+                               const std::string &comp_id_in,
+                               const dictionary_residue_restraints_t *dict,
+                               std::vector<std::string> &messages) {
+
+         int n_changed = 0;
+         if (! mol) return n_changed;
+         const std::string comp_id = trim(comp_id_in);
+
+         std::set<std::string> dict_names;
+         if (dict)
+            for (unsigned int i=0; i<dict->atom_info.size(); i++)
+               dict_names.insert(trim(dict->atom_info[i].atom_id_4c));
+
+         const std::vector<residue_ref_t> refs = residues_of_comp_id(mol, comp_id);
+         const std::vector<mmdb::Residue *> residues = residue_pointers(mol, comp_id);
+
+         for (unsigned int ir=0; ir<residues.size() && ir<refs.size(); ir++) {
+
+            const std::string label = comp_id + " " + refs[ir].label();
+            if (refs[ir].atom_names.size() == refs[ir].heavy_atoms.size())
+               continue; // no hydrogens
+            named_ligand_t mov = named_ligand_from_residue(residues[ir], refs[ir]);
+
+            // the fullest copy of the same molecule, with names dict knows
+            named_ligand_t source;
+            unsigned int n_source_atoms = 0;
+            for (unsigned int im=0; im<others.size(); im++) {
+               if (! others[im]) continue;
+               const std::vector<residue_ref_t> o_refs = residues_of_comp_id(others[im], comp_id);
+               const std::vector<mmdb::Residue *> o_res = residue_pointers(others[im], comp_id);
+               for (unsigned int i=0; i<o_refs.size() && i<o_res.size(); i++) {
+                  const std::vector<std::string> &names = o_refs[i].atom_names;
+                  if (names.size() == o_refs[i].heavy_atoms.size()) continue;
+                  if (names.size() <= n_source_atoms) continue;
+                  bool known = true;
+                  if (dict)
+                     for (unsigned int j=0; j<names.size() && known; j++)
+                        known = dict_names.find(names[j]) != dict_names.end();
+                  if (! known || chemistries_conflict(o_refs[i], refs[ir])) continue;
+                  const named_ligand_t candidate = named_ligand_from_residue(o_res[i], o_refs[i]);
+                  if (! candidate.ok) continue;
+                  source = candidate;
+                  n_source_atoms = names.size();
+               }
+            }
+            if (! source.ok && dict && dictionary_describes_residue(*dict, refs[ir]))
+               source = named_ligand_from_dictionary(*dict);
+            if (! source.ok) continue; // nothing to match
+
+            bool possible = mov.ok;
+            bool by_geometry = true;
+            std::map<std::string, std::string> new_names; // trimmed to 4-character
+            bool changes = false;
+            std::map<std::string, std::vector<std::string> >::iterator it;
+            for (it=mov.hydrogens.begin(); it!=mov.hydrogens.end() && possible; ++it) {
+               std::vector<std::string> mov_h = it->second;
+               std::vector<std::string> ref_h = source.hydrogens[it->first];
+               if (mov_h.size() != ref_h.size()) { possible = false; break; }
+               const std::set<std::string> a(mov_h.begin(), mov_h.end());
+               const std::set<std::string> b(ref_h.begin(), ref_h.end());
+               if (a == b) {
+                  ref_h = mov_h; // already named alike
+               } else {
+                  changes = true;
+                  if (! pair_hydrogens(it->first, mov, source, mov_h, ref_h))
+                     by_geometry = false;
+               }
+               for (unsigned int i=0; i<mov_h.size(); i++)
+                  new_names[mov_h[i]] = source.atoms[ref_h[i]].name_4c;
+            }
+
+            if (! possible) {
+               messages.push_back("WARNING:: merge: hydrogen names of " + label +
+                                  " left as they are: its hydrogens do not correspond to those in the target model or restraints");
+               continue;
+            }
+            if (! changes) continue;
+
+            mmdb::PPAtom residue_atoms = 0;
+            int n_residue_atoms = 0;
+            residues[ir]->GetAtomTable(residue_atoms, n_residue_atoms);
+            for (int iat=0; iat<n_residue_atoms; iat++) {
+               mmdb::Atom *at = residue_atoms[iat];
+               if (! at || at->isTer()) continue;
+               std::map<std::string, std::string>::const_iterator jt = new_names.find(trim(at->name));
+               if (jt != new_names.end()) at->SetAtomName(jt->second.c_str());
+            }
+            n_changed++;
+            messages.push_back("INFO:: merge: hydrogens of " + label +
+                               " renamed to match the target model or restraints" +
+                               (by_geometry ? "" : " (some paired in name order)"));
+         }
+         return n_changed;
       }
 
       // ------------------------------------------------------- dictionary cover

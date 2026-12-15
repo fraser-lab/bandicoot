@@ -315,14 +315,12 @@ def generate_restraints_for_comp_id(imol, comp_id):
     elbow, and reads the resulting dictionary back in. Returns (ok, message);
     message is None on success.
 
-    Two things guard against a comp id that covers more than one chemistry,
-    which restraints keyed by comp id cannot represent:
-
-      * a refusal, when the residues sharing this comp id have atom names that
-        do not match each other; and
-      * deriving from a SINGLE representative residue, so that several residues
-        can never reach the generator as though they were one molecule. That is
-        also correct for genuine copies, which need only one dictionary.
+    Restraints are keyed by comp id, so they can describe only one of several
+    chemistries that share one. They are always derived from a SINGLE
+    representative residue, so that several residues can never reach the
+    generator as though they were one molecule. That is also correct for
+    genuine copies, which need only one dictionary. The user is asked first
+    only if warnings about shared names are turned on in Preferences.
 
     The earlier version extracted every residue of the type at once. For real
     copies elbow does the right thing with that -- it recognises them as one
@@ -333,18 +331,8 @@ def generate_restraints_for_comp_id(imol, comp_id):
     if not comp_id:
         return (False, "no component id given")
 
-    clash = comp_id_collision_message(imol, comp_id)
-    if clash:
-        print("WARNING:: " + clash)
-        # Deliberately does NOT say "in this structure": since 2026-09-01 the
-        # clash may be with a DIFFERENT loaded molecule, and restraints are
-        # global, so that case is just as fatal and needs the same repair. The
-        # terminal has the detail, including which molecule.
-        return (False,
-                "%s names more than one distinct molecule (see the terminal\n"
-                "for which). Restraints are stored by component id, so only\n"
-                "one of them could be described. Rename them apart and try\n"
-                "again." % comp_id)
+    if not generate_restraints_despite_name_clash(imol, comp_id):
+        return (False, "cancelled for %s" % comp_id)
 
     selection = most_complete_residue_selection(imol, comp_id)
     if not selection:
@@ -401,6 +389,10 @@ def generate_restraints_for_comp_id(imol, comp_id):
     mismatch = dictionary_coverage_message(imol, comp_id)
     if mismatch:
         print("WARNING:: " + mismatch)
+        if dictionary_covers_heavy_atoms(imol, comp_id):
+            return (True,
+                    "Restraints were generated, but some hydrogens of %s have\n"
+                    "names that are not in them and will not be restrained." % comp_id)
         return (True,
                 "Restraints were generated, but they do not cover every copy\n"
                 "of %s in this molecule. The copies are probably not the same\n"

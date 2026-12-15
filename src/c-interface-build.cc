@@ -3692,87 +3692,178 @@ PyObject *merge_molecules_py(PyObject *add_molecules, int imol) {
 }
 #endif
 
+void bandicoot_load_ligand_behaviour(int *auto_rename, int *show_rename,
+                                     int *auto_generate, int *show_generate,
+                                     int *apply_all, int *check_names);
+
+// Preferences -> Others -> Ligands: warn about different ligands with one name?
+// Off leaves only the console messages.
+int bandicoot_ligand_name_warnings_state() {
+
+   int check_names = 0;
+   bandicoot_load_ligand_behaviour(NULL, NULL, NULL, NULL, NULL, &check_names);
+   return check_names;
+}
+
+// The comp ids under which this merge would put two different chemistries,
+// comma-separated; empty if there are none or the user has the warning off.
+//
+// Restraints are keyed by comp id, so after such a merge the dictionary
+// describes only one of the two molecules. The comparison is a heuristic, so it
+// warns and never stops a merge. Details go to the console.
+std::string
+bandicoot_merge_comp_id_clashes(const std::vector<int> &add_molecules, int imol) {
+
+   std::string names;
+   if (! is_valid_model_molecule(imol)) return names;
+
+   std::vector<mmdb::Manager *> mols;
+   mols.push_back(graphics_info_t::molecules[imol].atom_sel.mol);
+   for (unsigned int i=0; i<add_molecules.size(); i++)
+      if (is_valid_model_molecule(add_molecules[i]) && add_molecules[i] != imol)
+	 mols.push_back(graphics_info_t::molecules[add_molecules[i]].atom_sel.mol);
+
+   // the target against each incoming molecule, and those against each other
+   std::set<std::string> named;
+   for (unsigned int i=0; i<mols.size(); i++) {
+      for (unsigned int j=i+1; j<mols.size(); j++) {
+	 std::vector<coot::comp_id_collision::collision_t> clashes =
+	    coot::comp_id_collision::find_collisions_between(mols[i], mols[j]);
+	 for (unsigned int k=0; k<clashes.size(); k++) {
+	    std::cout << "WARNING:: merge: " << clashes[k].message() << std::endl;
+	    if (named.insert(clashes[k].comp_id).second) {
+	       if (! names.empty()) names += ", ";
+	       names += clashes[k].comp_id;
+	    }
+	 }
+      }
+   }
+   if (! bandicoot_ligand_name_warnings_state()) names.clear();
+   return names;
+}
+
+// Restraints can belong to one molecule (generated ones do), so a merged ligand
+// would lose its own. The target keeps what already describes its ligands.
+static void
+merge_carry_over_restraints(int imol_from, int imol_to) {
+
+   graphics_info_t g;
+   mmdb::Manager *mol_from = g.molecules[imol_from].atom_sel.mol;
+   mmdb::Manager *mol_to   = g.molecules[imol_to].atom_sel.mol;
+   std::vector<std::string> types = coot::util::residue_types_in_molecule(mol_from);
+
+   for (unsigned int i=0; i<types.size(); i++) {
+      const std::string &comp_id = types[i];
+      if (! g.Geom_p()->have_restraints_at_scope(comp_id, imol_from)) continue;
+
+      bool target_has = g.Geom_p()->have_restraints_at_scope(comp_id, imol_to);
+      if (! target_has)
+	 if (! coot::comp_id_collision::residues_of_comp_id(mol_to, comp_id).empty())
+	    target_has = g.Geom_p()->get_monomer_restraints(comp_id, imol_to).first;
+
+      if (target_has)
+	 std::cout << "WARNING:: merge: molecule " << imol_to << " keeps its own restraints for "
+		   << comp_id << "; those of molecule " << imol_from << " were not copied"
+		   << std::endl;
+      else if (g.Geom_p()->copy_restraints_between_scopes(comp_id, imol_from, imol_to))
+	 std::cout << "INFO:: merge: restraints for " << comp_id << " copied from molecule "
+		   << imol_from << " to molecule " << imol_to << std::endl;
+   }
+}
+
+// Ligand comp ids: not water, protein or nucleic acid.
+static std::vector<std::string>
+merge_ligand_types(mmdb::Manager *mol) {
+
+   std::vector<std::string> ligand_types;
+   const std::vector<std::string> standard = coot::util::PDB_standard_residue_types();
+   const std::vector<std::string> types = coot::util::non_standard_residue_types_in_molecule(mol);
+   for (unsigned int i=0; i<types.size(); i++)
+      if (types[i] != "HOH" && types[i] != "WAT" && types[i] != "DOD")
+	 if (std::find(standard.begin(), standard.end(), types[i]) == standard.end())
+	    ligand_types.push_back(types[i]);
+   return ligand_types;
+}
+
+// A copy of mol_from with its ligands' hydrogens named as imol_to needs them,
+// or null if there is nothing to rename. The caller deletes it.
+static mmdb::Manager *
+merge_copy_with_matched_hydrogens(mmdb::Manager *mol_from, int imol_to,
+				  const std::vector<mmdb::Manager *> &others) {
+
+   const std::vector<std::string> types = merge_ligand_types(mol_from);
+   if (types.empty()) return NULL;
+
+   graphics_info_t g;
+   mmdb::Manager *mol = new mmdb::Manager;
+   mol->Copy(mol_from, mmdb::MMDBFCM_All);
+   int n_changed = 0;
+   std::vector<std::string> messages;
+   for (unsigned int i=0; i<types.size(); i++) {
+      const std::pair<bool, coot::dictionary_residue_restraints_t> r =
+	 g.Geom_p()->get_monomer_restraints(types[i], imol_to);
+      n_changed += coot::comp_id_collision::match_hydrogen_names(mol, others, types[i],
+								 r.first ? &r.second : NULL,
+								 messages);
+   }
+   for (unsigned int i=0; i<messages.size(); i++)
+      std::cout << messages[i] << std::endl;
+   if (n_changed > 0) return mol;
+   delete mol;
+   return NULL;
+}
+
+// The merge without the comp id check, for callers that have already asked.
 std::pair<int, std::vector<merge_molecule_results_info_t> >
-merge_molecules_by_vector(const std::vector<int> &add_molecules, int imol) {
+bandicoot_merge_molecules_unchecked(const std::vector<int> &add_molecules, int imol) {
 
    std::pair<int, std::vector<merge_molecule_results_info_t> >  merged_info;
-   
-   // The molecules being merged in are hidden once the merge is known to be
-   // going ahead -- NOT here. The collision check below can refuse, and hiding
-   // first would mean either leaving them invisible after a merge that never
-   // happened or guessing at the visibility they had before.
+
    std::vector<atom_selection_container_t> add_molecules_at_sels;
-   std::vector<int> molecules_to_hide;
    if (is_valid_model_molecule(imol)) {
       for (unsigned int i=0; i<add_molecules.size(); i++) {
 	 if (is_valid_model_molecule(add_molecules[i])) {
 	    if (add_molecules[i] != imol) {
 	       add_molecules_at_sels.push_back(graphics_info_t::molecules[add_molecules[i]].atom_sel);
-	       molecules_to_hide.push_back(add_molecules[i]);
+	       set_mol_displayed(add_molecules[i], 0);
+	       set_mol_active(add_molecules[i], 0);
 	    }
 	 }
       }
    }
-   // BANDICOOT v0.2: refuse a merge that would put two different chemistries
-   // under one comp id.
-   //
-   // Restraints are global and keyed by comp id, so after such a merge the
-   // dictionary can only describe one of the two molecules -- and which one it
-   // describes depends on the order they were merged in, not on anything the
-   // user chose. Seen in the wild with two chemically different ligands both
-   // called LIG: only the one merged second refined, the other gave an atom
-   // mismatch. It is cheap to detect beforehand and impossible to diagnose
-   // afterwards, so this stops rather than warns.
+
    if (add_molecules_at_sels.size() > 0) {
-      std::vector<coot::comp_id_collision::collision_t> clashes;
-      mmdb::Manager *target_mol = graphics_info_t::molecules[imol].atom_sel.mol;
+      // before the merge, which redraws the bonds using the restraints
+      for (unsigned int i=0; i<add_molecules.size(); i++)
+	 if (is_valid_model_molecule(add_molecules[i]) && add_molecules[i] != imol)
+	    merge_carry_over_restraints(add_molecules[i], imol);
+
+      std::vector<mmdb::Manager *> others;
+      others.push_back(graphics_info_t::molecules[imol].atom_sel.mol);
+      std::set<std::string> ligand_types;
+      std::vector<atom_selection_container_t> renamed_copies;
       for (unsigned int i=0; i<add_molecules_at_sels.size(); i++) {
-	 std::vector<coot::comp_id_collision::collision_t> c =
-	    coot::comp_id_collision::find_collisions_between(target_mol,
-							     add_molecules_at_sels[i].mol);
-	 clashes.insert(clashes.end(), c.begin(), c.end());
-	 // and the incoming molecules against each other
-	 for (unsigned int j=i+1; j<add_molecules_at_sels.size(); j++) {
-	    std::vector<coot::comp_id_collision::collision_t> c2 =
-	       coot::comp_id_collision::find_collisions_between(add_molecules_at_sels[i].mol,
-								add_molecules_at_sels[j].mol);
-	    clashes.insert(clashes.end(), c2.begin(), c2.end());
+	 const std::vector<std::string> types = merge_ligand_types(add_molecules_at_sels[i].mol);
+	 ligand_types.insert(types.begin(), types.end());
+	 mmdb::Manager *copy =
+	    merge_copy_with_matched_hydrogens(add_molecules_at_sels[i].mol, imol, others);
+	 if (copy) {
+	    add_molecules_at_sels[i] = make_asc(copy);
+	    renamed_copies.push_back(add_molecules_at_sels[i]);
 	 }
+	 others.push_back(add_molecules_at_sels[i].mol);
       }
 
-      if (! clashes.empty()) {
-
-	 // Detail to stdout, where it can be read at length and pasted into a
-	 // report; the dialog says what happened and what to do about it.
-	 std::cout << "WARNING:: merge refused: a component id would describe more "
-		   << "than one chemistry" << std::endl;
-	 std::string m = "Merge not done.\n\nThese component ids would name two\n"
-	                 "different molecules at once:\n\n";
-	 std::set<std::string> named;
-	 for (unsigned int i=0; i<clashes.size(); i++) {
-	    std::cout << "WARNING:: " << clashes[i].message() << std::endl;
-	    if (named.find(clashes[i].comp_id) == named.end()) {
-	       named.insert(clashes[i].comp_id);
-	       m += "    " + clashes[i].comp_id + "\n";
-	    }
-	 }
-	 m += "\nRestraints are stored by component id, so only one of\n"
-	      "them could be refined. Rename one and merge again.";
-
-	 // Nothing has been hidden or modified at this point, so refusing needs
-	 // no undo: the molecules are exactly as the user left them.
-	 if (graphics_info_t::use_graphics_interface_flag)
-	    info_dialog(m.c_str());
-	 return merged_info;
-      }
-   }
-
-   if (add_molecules_at_sels.size() > 0) {
-      for (unsigned int i=0; i<molecules_to_hide.size(); i++) {
-	 set_mol_displayed(molecules_to_hide[i], 0);
-	 set_mol_active(molecules_to_hide[i], 0);
-      }
       merged_info = graphics_info_t::molecules[imol].merge_molecules(add_molecules_at_sels);
+      for (unsigned int i=0; i<renamed_copies.size(); i++)
+	 renamed_copies[i].clear_up();
+
+      std::set<std::string>::const_iterator it;
+      for (it=ligand_types.begin(); it!=ligand_types.end(); ++it) {
+	 const std::string uncovered = dictionary_coverage_message(imol, *it);
+	 if (! uncovered.empty())
+	    std::cout << "WARNING:: merge: " << uncovered << std::endl;
+      }
    }
 
    if (graphics_info_t::use_graphics_interface_flag) {
@@ -3780,6 +3871,15 @@ merge_molecules_by_vector(const std::vector<int> &add_molecules, int imol) {
       g.update_go_to_atom_window_on_changed_mol(imol);
    }
    return merged_info;
+}
+
+// The scripting route: a name clash is reported on the console, and the merge
+// goes ahead.
+std::pair<int, std::vector<merge_molecule_results_info_t> >
+merge_molecules_by_vector(const std::vector<int> &add_molecules, int imol) {
+
+   bandicoot_merge_comp_id_clashes(add_molecules, imol);
+   return bandicoot_merge_molecules_unchecked(add_molecules, imol);
 }
 
 
@@ -6482,6 +6582,21 @@ std::string comp_id_collision_message(int imol, const std::string &comp_id) {
    return m;
 }
 
+int generate_restraints_despite_name_clash(int imol, const std::string &comp_id) {
+
+   const std::string clash = comp_id_collision_message(imol, comp_id);
+   if (clash.empty()) return 1;
+   std::cout << "WARNING:: " << clash << std::endl;
+
+   if (! graphics_info_t::use_graphics_interface_flag) return 1;
+   if (! graphics_info_t::show_ligand_restraint_warnings_flag) return 1;
+   if (! bandicoot_ligand_name_warnings_state()) return 1;
+
+   const std::string m = "Different ligands with the same name: " + comp_id +
+      "\n\nOnly one of them can have correct restraints.\n\nGenerate anyway?";
+   return bandicoot_native_question_dialog(m.c_str()) ? 1 : 0;
+}
+
 std::string dictionary_coverage_message(int imol, const std::string &comp_id) {
 
    std::string m;
@@ -6503,6 +6618,27 @@ std::string dictionary_coverage_message(int imol, const std::string &comp_id) {
 	 m = cov.message();
    }
    return m;
+}
+
+int dictionary_covers_heavy_atoms(int imol, const std::string &comp_id) {
+
+   if (! is_valid_model_molecule(imol)) return 0;
+   graphics_info_t g;
+   mmdb::Manager *mol = g.molecules[imol].atom_sel.mol;
+   const coot::comp_id_collision::coverage_t cov =
+      coot::comp_id_collision::dictionary_coverage(mol, comp_id, *g.Geom_p(), imol);
+   if (cov.n_model_atoms == 0) return 0; // no dictionary
+
+   const std::vector<std::string> &missing = cov.model_atoms_missing_from_dictionary;
+   const std::vector<coot::comp_id_collision::residue_ref_t> residues =
+      coot::comp_id_collision::residues_of_comp_id(mol, comp_id);
+   for (unsigned int i=0; i<residues.size(); i++) {
+      const std::vector<std::string> names = residues[i].heavy_atom_names();
+      for (unsigned int j=0; j<names.size(); j++)
+	 if (std::find(missing.begin(), missing.end(), names[j]) != missing.end())
+	    return 0;
+   }
+   return 1;
 }
 
 std::string most_complete_residue_selection(int imol, const std::string &comp_id) {

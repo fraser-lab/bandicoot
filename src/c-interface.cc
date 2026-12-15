@@ -825,6 +825,8 @@ void set_convert_to_v2_atom_names(short int state) {
 
 
 
+int bandicoot_ligand_name_warnings_state(); // in c-interface-build.cc
+
 int handle_read_draw_molecule_with_recentre(const char *filename,
 					    int recentre_on_read_pdb_flag) {
 
@@ -1020,7 +1022,7 @@ int handle_read_draw_molecule_with_recentre(const char *filename,
 	       m += "\nRestraints are stored by component id, so one dictionary\n"
 		    "cannot describe both. Rename one of each pair (Modelling ->\n"
 		    "Rename Residue) before importing or generating restraints.";
-	       if (graphics_info_t::use_graphics_interface_flag)
+	       if (graphics_info_t::use_graphics_interface_flag && bandicoot_ligand_name_warnings_state())
 		  if (graphics_info_t::show_ligand_restraint_warnings_flag)
 		     info_dialog(m.c_str());
 	    }

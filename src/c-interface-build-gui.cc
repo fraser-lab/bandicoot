@@ -854,6 +854,12 @@ void do_merge_molecules_gui() {
    gtk_widget_show(w);
 } 
 
+// in c-interface-build.cc
+int bandicoot_ligand_name_warnings_state();
+std::string bandicoot_merge_comp_id_clashes(const std::vector<int> &add_molecules, int imol);
+std::pair<int, std::vector<merge_molecule_results_info_t> >
+bandicoot_merge_molecules_unchecked(const std::vector<int> &add_molecules, int imol);
+
 // The action on Merge button press:
 // 
 void do_merge_molecules(GtkWidget *dialog) {
@@ -867,9 +873,17 @@ void do_merge_molecules(GtkWidget *dialog) {
 		   << " n-molecules " << add_molecules.size()
 		   << " starting with " << add_molecules[0]
 		   << std::endl;
+      std::string clashes =
+	 bandicoot_merge_comp_id_clashes(add_molecules,
+					 graphics_info_t::merge_molecules_master_molecule);
+      if (! clashes.empty()) {
+	 std::string m = "Different ligands with the same name: " + clashes +
+	    "\n\nOnly one of them can have correct restraints.\n\nMerge anyway?";
+	 if (! bandicoot_native_question_dialog(m.c_str())) return;
+      }
       std::pair<int, std::vector<merge_molecule_results_info_t> > stat =
-	 merge_molecules_by_vector(add_molecules,
-				   graphics_info_t::merge_molecules_master_molecule);
+	 bandicoot_merge_molecules_unchecked(add_molecules,
+					     graphics_info_t::merge_molecules_master_molecule);
       if (stat.first)
 	 graphics_draw();
    }
@@ -5025,7 +5039,7 @@ bool bandicoot_native_question_dialog(const char *msg) {
 
 void bandicoot_load_ligand_behaviour(int *auto_rename, int *show_rename,
                                     int *auto_generate, int *show_generate,
-                                    int *apply_all);
+                                    int *apply_all, int *check_names);
 
 // The rename itself, factored out (2026-09-02) so the automatic path from
 // Preferences -> Others -> Ligands and the ask-first path run exactly the same
@@ -5213,12 +5227,13 @@ int resolve_placeholder_collisions_on_load(int imol) {
    // Preferences -> Others -> Ligands decides whether we ask at all.
    //   auto_rename Yes -> rename without asking
    //   auto_rename No, show_rename Yes -> the dialog below (the default)
-   //   both No -> leave the names alone; the user will rename by hand
+   //   both No, or warnings about shared names off -> leave the names alone;
+   //   the user will rename by hand
    {
       int auto_rename = 0, show_rename = 1;
-      bandicoot_load_ligand_behaviour(&auto_rename, &show_rename, NULL, NULL, NULL);
+      bandicoot_load_ligand_behaviour(&auto_rename, &show_rename, NULL, NULL, NULL, NULL);
 
-      if (! auto_rename && ! show_rename) {
+      if (! auto_rename && (! show_rename || ! bandicoot_ligand_name_warnings_state())) {
          std::cout << "INFO:: not renaming placeholder names (Preferences -> "
                    << "Others -> Ligands)" << std::endl;
          return n_renamed;

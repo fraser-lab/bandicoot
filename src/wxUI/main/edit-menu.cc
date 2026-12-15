@@ -312,6 +312,11 @@ void show_merge_molecules(wxWindow *parent) {
       for (const auto &b : boxes)
          if (b.second->IsChecked()) add.push_back(b.first);
       int into = target->get_imol();
+      std::string clashes = bandicoot_core_merge_name_clashes(add, into);
+      if (! clashes.empty() &&
+          ! confirm(d, "Different ligands with the same name: " + wxString::FromUTF8(clashes),
+                    "Merge Anyway", "Cancel", "Only one of them can have correct restraints."))
+         return;
       d->Destroy();
       bandicoot_core_merge_molecules(add, into);
    }, wxID_OK);

@@ -777,7 +777,7 @@ std::vector<int> choose_molecules_for_dictionary(const std::string &file_name,
 // the other preference readers rather than dragging in the preferences header.
 void bandicoot_load_ligand_behaviour(int *auto_rename, int *show_rename,
                                      int *auto_generate, int *show_generate,
-                                     int *apply_all);
+                                     int *apply_all, int *check_names);
 
 
 int bandicoot_import_restraints_sweep(const char *file_name_in,
@@ -803,7 +803,7 @@ int bandicoot_import_restraints_sweep(const char *file_name_in,
    // Exactly one match needs no question asked.
    if (targets.size() > 1) {
       int apply_all = 0;
-      bandicoot_load_ligand_behaviour(NULL, NULL, NULL, NULL, &apply_all);
+      bandicoot_load_ligand_behaviour(NULL, NULL, NULL, NULL, &apply_all, NULL);
       if (! apply_all && graphics_info_t::use_graphics_interface_flag)
          targets = choose_molecules_for_dictionary(file_name, targets);
    }
@@ -856,7 +856,7 @@ static void restraints_notify_wx(int imol, const std::vector<std::string> &comp_
    if (still.empty()) return;
 
    int auto_generate = 0, show_generate = 1;
-   bandicoot_load_ligand_behaviour(NULL, NULL, &auto_generate, &show_generate, NULL);
+   bandicoot_load_ligand_behaviour(NULL, NULL, &auto_generate, &show_generate, NULL, NULL);
    if (auto_generate) {
       std::string report;
       bandicoot_generate_restraints_for_wx(false, still, nullptr, report);
@@ -894,7 +894,7 @@ void bandicoot_restraints_notify(int imol, const std::vector<std::string> &comp_
    // exactly as it does for Ligand from SMILES.
    {
       int auto_generate = 0, show_generate = 1;
-      bandicoot_load_ligand_behaviour(NULL, NULL, &auto_generate, &show_generate, NULL);
+      bandicoot_load_ligand_behaviour(NULL, NULL, &auto_generate, &show_generate, NULL, NULL);
 
       if (auto_generate) {
          std::cout << "INFO:: generating restraints without asking "

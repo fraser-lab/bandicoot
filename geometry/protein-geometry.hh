@@ -1790,6 +1790,16 @@ namespace coot {
                              const std::string &to_comp_id,
                              int imol_enc);
 
+      // Does imol_enc have an entry of its own for comp_id? Unscoped entries do
+      // not count.
+      bool have_restraints_at_scope(const std::string &comp_id, int imol_enc) const;
+
+      // Give imol_to a copy of the entry that imol_from has of its own.
+      // Returns false, changing nothing, if imol_from has none or imol_to
+      // already has one.
+      bool copy_restraints_between_scopes(const std::string &comp_id,
+                                          int imol_from, int imol_to);
+
       // return a pair, the first is status (1 if the name was found, 0 if not)
       // 
       std::pair<bool, std::string> get_monomer_name(const std::string &comp_id, int imol_enc) const;

@@ -354,6 +354,10 @@ bool bandicoot_core_replace_active_residue(const std::string &comp_id, std::stri
 // Merge Molecules: the target offered first; molecules equal to the target
 // are skipped.
 int bandicoot_core_merge_target_default();
+// Names the merge would give to different ligands, comma-separated; empty if
+// none, or if the warning is turned off in Preferences.
+std::string bandicoot_core_merge_name_clashes(const std::vector<int> &add, int into);
+// Merges without that check.
 void bandicoot_core_merge_molecules(const std::vector<int> &add, int into);
 
 // Renumber Residues: the active atom's residue number (false if there is no
@@ -606,6 +610,7 @@ struct bandicoot_other_preferences {
    bool pandda_split = false, pandda_basic = false;
    bool auto_rename = false, ask_rename = false, auto_generate = false, ask_generate = false;
    bool apply_restraints_to_all = false;
+   bool check_names = false;                 // warn about different ligands with one name
    // view settings Coot kept in Draw menu dialogs, saved here with the rest
    float clipping = 0;                       // front and back together
    bool crosshairs = false;
@@ -637,7 +642,8 @@ void bandicoot_core_set_intermediate_pick_radii(float far_angstroms, float near_
 void bandicoot_core_set_pandda_config(const std::string &cifs_dir, bool split);
 void bandicoot_core_set_pandda_basic(bool basic);
 void bandicoot_core_set_ligand_behaviour(bool auto_rename, bool ask_rename, bool auto_generate,
-                                         bool ask_generate, bool apply_restraints_to_all);
+                                         bool ask_generate, bool apply_restraints_to_all,
+                                         bool check_names);
 void bandicoot_core_set_clipping(float clipping);
 void bandicoot_core_set_crosshairs(bool on);
 void bandicoot_core_set_clear_labels_on_double_click(bool on);

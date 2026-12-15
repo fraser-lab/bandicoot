@@ -5583,8 +5583,18 @@ molecule_class_info_t::merge_molecules(const std::vector<atom_selection_containe
             // e.g. an SO4 to a chain of SO4s? This don't happen (much?) these days.
             // These days, with one residue, we expect to run merge_ligand_to_near_chain()
 
-            if (! done_add_specific)
-               done_homogeneous_addition_flag = merge_molecules_just_one_residue_homogeneous(add_molecules[imol]);
+            if (! done_add_specific) {
+               std::pair<bool, coot::residue_spec_t> added =
+                  merge_molecules_just_one_residue_homogeneous(add_molecules[imol]);
+               done_homogeneous_addition_flag = added.first;
+               if (added.first && ! added.second.empty()) {
+                  merge_molecule_results_info_t mmr;
+                  mmr.is_chain = false;
+                  mmr.spec = added.second;
+                  resulting_merge_info.push_back(mmr);
+                  istat = 1;
+               }
+            }
 
             if (done_add_specific)
                multi_residue_add_flag = false;
@@ -5713,7 +5723,7 @@ molecule_class_info_t::merge_molecules(const std::vector<atom_selection_containe
 // return the multi_residue_add_flag
 // done_homogeneous_addition_flag
 //
-bool
+std::pair<bool, coot::residue_spec_t>
 molecule_class_info_t::merge_molecules_just_one_residue_homogeneous(atom_selection_container_t molecule_to_add) {
 
    // If there is a chain that has only residues of the same
@@ -5725,6 +5735,7 @@ molecule_class_info_t::merge_molecules_just_one_residue_homogeneous(atom_selecti
    // residues of type adding_model_chains[0]?
    //
    bool done_homogeneous_addition_flag = false;
+   coot::residue_spec_t new_residue_spec;
 
    bool has_single_residue_type_chain_flag = false;
 
@@ -5756,7 +5767,10 @@ molecule_class_info_t::merge_molecules_just_one_residue_homogeneous(atom_selecti
    if (has_single_residue_type_chain_flag) {
       if (molecule_to_add.n_selected_atoms > 0) {
          mmdb::Residue *add_model_residue = molecule_to_add.atom_selection[0]->residue;
-         copy_and_add_residue_to_chain(add_residue_to_this_chain, add_model_residue);
+         mmdb::Residue *new_residue_p =
+            copy_and_add_residue_to_chain(add_residue_to_this_chain, add_model_residue);
+         if (new_residue_p)
+            new_residue_spec = coot::residue_spec_t(new_residue_p);
          done_homogeneous_addition_flag = true;
          atom_sel.mol->FinishStructEdit();
          update_molecule_after_additions();
@@ -5764,7 +5778,7 @@ molecule_class_info_t::merge_molecules_just_one_residue_homogeneous(atom_selecti
             update_symmetry();
       }
    }
-   return done_homogeneous_addition_flag;
+   return std::pair<bool, coot::residue_spec_t>(done_homogeneous_addition_flag, new_residue_spec);
 }
 
 bool

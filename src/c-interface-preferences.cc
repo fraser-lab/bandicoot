@@ -728,7 +728,7 @@ static void bcoot_ligands_add_row(GtkWidget *tbl, int row, const char *label_tex
 // What a coordinate load should DO about ligands, rather than where PanDDA
 // finds them (that is the PanDDA tab, which this file used to call "Ligands").
 //
-// Four settings, stored as four ints in
+// Settings stored one int to a line in
 // ~/.coot-preferences/bandicoot-ligand-behaviour:
 //
 //   line 0   rename placeholder comp ids automatically?
@@ -736,8 +736,9 @@ static void bcoot_ligands_add_row(GtkWidget *tbl, int row, const char *label_tex
 //   line 2   generate missing restraints automatically?
 //   line 3   if not automatic, offer the restraints dialog at all?
 //   line 4   apply an imported restraints CIF to every molecule it fits?
+//   line 5   warn about different ligands with the same name?
 //
-// Defaults 0/1/0/1/0 -- ask about all three, which is exactly the behaviour before
+// Defaults 0/1/0/1/0/0 -- ask about all but the last, which is exactly the behaviour before
 // this tab existed, so an existing user notices no change.
 //
 // The point of the "No/No" combinations is to get the OLD, quiet behaviour
@@ -749,6 +750,7 @@ static GtkWidget *bcoot_lig_show_rename_yes   = NULL;
 static GtkWidget *bcoot_lig_auto_generate_yes = NULL;
 static GtkWidget *bcoot_lig_show_generate_yes = NULL;
 static GtkWidget *bcoot_lig_apply_all_yes     = NULL;
+static GtkWidget *bcoot_lig_check_names_yes   = NULL;
 static GtkWidget *bcoot_lig_show_rename_box   = NULL;   // greyed when moot
 static GtkWidget *bcoot_lig_show_generate_box = NULL;
 
@@ -760,13 +762,14 @@ static std::string bandicoot_ligand_behaviour_path() {
 
 void bandicoot_load_ligand_behaviour(int *auto_rename, int *show_rename,
                                      int *auto_generate, int *show_generate,
-                                     int *apply_all) {
+                                     int *apply_all, int *check_names) {
    // Defaults first, so a missing or short file still yields sane values.
    if (auto_rename)   *auto_rename   = 0;
    if (show_rename)   *show_rename   = 1;
    if (auto_generate) *auto_generate = 0;
    if (show_generate) *show_generate = 1;
    if (apply_all)     *apply_all     = 0;
+   if (check_names)   *check_names   = 0;
 
    std::string fn = bandicoot_ligand_behaviour_path();
    if (fn.empty()) return;
@@ -778,6 +781,7 @@ void bandicoot_load_ligand_behaviour(int *auto_rename, int *show_rename,
    if (f >> v) { if (auto_generate) *auto_generate = v ? 1 : 0; }
    if (f >> v) { if (show_generate) *show_generate = v ? 1 : 0; }
    if (f >> v) { if (apply_all)     *apply_all     = v ? 1 : 0; }
+   if (f >> v) { if (check_names)   *check_names   = v ? 1 : 0; }
 }
 
 static int bcoot_yes(GtkWidget *w) {
@@ -794,19 +798,21 @@ static void bandicoot_save_ligand_behaviour() {
      << bcoot_yes(bcoot_lig_show_rename_yes)   << "\n"
      << bcoot_yes(bcoot_lig_auto_generate_yes) << "\n"
      << bcoot_yes(bcoot_lig_show_generate_yes) << "\n"
-     << bcoot_yes(bcoot_lig_apply_all_yes)     << "\n";
+     << bcoot_yes(bcoot_lig_apply_all_yes)     << "\n"
+     << bcoot_yes(bcoot_lig_check_names_yes)   << "\n";
 }
 
 // The same file, written from values, for the wx Preferences window.
 void bandicoot_write_ligand_behaviour(int auto_rename, int show_rename,
-                                      int auto_generate, int show_generate, int apply_all) {
+                                      int auto_generate, int show_generate, int apply_all,
+                                      int check_names) {
    std::string dir = bandicoot_pick_radius_dir();
    if (dir.empty()) return;
    make_directory_maybe(dir.c_str());
    std::ofstream f(bandicoot_ligand_behaviour_path().c_str());
    if (!f) return;
    f << auto_rename << "\n" << show_rename << "\n" << auto_generate << "\n"
-     << show_generate << "\n" << apply_all << "\n";
+     << show_generate << "\n" << apply_all << "\n" << check_names << "\n";
 }
 
 // GREY OUT rather than hide the dependent setting when it cannot apply.
@@ -816,7 +822,8 @@ void bandicoot_write_ligand_behaviour(int auto_rename, int show_rename,
 static void bcoot_lig_update_sensitivity() {
    if (bcoot_lig_show_rename_box)
       gtk_widget_set_sensitive(bcoot_lig_show_rename_box,
-                               bcoot_yes(bcoot_lig_auto_rename_yes) ? FALSE : TRUE);
+                               (bcoot_yes(bcoot_lig_auto_rename_yes) ||
+                                ! bcoot_yes(bcoot_lig_check_names_yes)) ? FALSE : TRUE);
    if (bcoot_lig_show_generate_box)
       gtk_widget_set_sensitive(bcoot_lig_show_generate_box,
                                bcoot_yes(bcoot_lig_auto_generate_yes) ? FALSE : TRUE);
@@ -852,9 +859,9 @@ static void bandicoot_add_ligand_behaviour_tab(GtkWidget *prefs) {
    if (!nb || !GTK_IS_NOTEBOOK(nb)) return;
 
    int auto_rename = 0, show_rename = 1, auto_generate = 0, show_generate = 1;
-   int apply_all = 0;
+   int apply_all = 0, check_names = 0;
    bandicoot_load_ligand_behaviour(&auto_rename, &show_rename,
-                                   &auto_generate, &show_generate, &apply_all);
+                                   &auto_generate, &show_generate, &apply_all, &check_names);
 
    GtkWidget *page = gtk_vbox_new(FALSE, 8);
    gtk_container_set_border_width(GTK_CONTAINER(page), 12);
@@ -882,6 +889,11 @@ static void bandicoot_add_ligand_behaviour_tab(GtkWidget *prefs) {
    gtk_box_pack_start(GTK_BOX(page),
       bcoot_lig_yes_no_frame("Apply Loaded mmCIF Restraints to All Molecules?",
                              apply_all != 0, &bcoot_lig_apply_all_yes),
+      FALSE, FALSE, 0);
+
+   gtk_box_pack_start(GTK_BOX(page),
+      bcoot_lig_yes_no_frame("Warn about different ligands with the same name?",
+                             check_names != 0, &bcoot_lig_check_names_yes),
       FALSE, FALSE, 0);
 
    {

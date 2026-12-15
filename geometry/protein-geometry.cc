@@ -2464,6 +2464,33 @@ coot::protein_geometry::duplicate_comp_id(const std::string &from_comp_id,
 }
 
 bool
+coot::protein_geometry::have_restraints_at_scope(const std::string &comp_id, int imol_enc) const {
+
+   for (unsigned int i=0; i<dict_res_restraints.size(); i++)
+      if (dict_res_restraints[i].first == imol_enc)
+	 if (dict_res_restraints[i].second.residue_info.comp_id == comp_id)
+	    return true;
+   return false;
+}
+
+bool
+coot::protein_geometry::copy_restraints_between_scopes(const std::string &comp_id,
+						       int imol_from, int imol_to) {
+
+   if (have_restraints_at_scope(comp_id, imol_to)) return false;
+
+   // from the end, as the lookup does: the most recent entry is the live one
+   for (int i=int(dict_res_restraints.size())-1; i>=0; i--) {
+      if (dict_res_restraints[i].first != imol_from) continue;
+      if (dict_res_restraints[i].second.residue_info.comp_id != comp_id) continue;
+      const coot::dictionary_residue_restraints_t d = dict_res_restraints[i].second;
+      dict_res_restraints.push_back(std::pair<int, coot::dictionary_residue_restraints_t>(imol_to, d));
+      return true;
+   }
+   return false;
+}
+
+bool
 coot::protein_geometry::OXT_in_residue_restraints_p(const std::string &residue_type) const {
 
    bool r = 0;
