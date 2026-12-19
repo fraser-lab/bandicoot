@@ -1205,18 +1205,9 @@ graphics_info_t::update_main_toolbar_icons(GtkTreeModel *model) {
 std::string
 graphics_info_t::get_preferences_directory() const {
 
-   std::string home = coot::get_home_dir();
-   std::string pkgdatadir = coot::package_data_dir();
-
-   std::string fn;
-
-   if (!home.empty()) {
-      fn = coot::util::append_dir_file(home, ".coot-preferences");
-   }
-   if (fn.empty()) {
-      fn = coot::util::append_dir_file(pkgdatadir, ".coot-preferences");
-   }
-
+   std::string fn = coot::bcoot_preferences_dir();
+   if (fn.empty())
+      fn = coot::util::append_dir_file(coot::package_data_dir(), ".bcoot-preferences");
    return fn;
 }
 
@@ -1224,11 +1215,15 @@ void
 graphics_info_t::add_to_preferences(const std::string &file_name, const std::string &contents) const {
 
    std::string pref_dir = get_preferences_directory();
+   // A first-time user has no preferences folder yet.
+   make_directory_maybe(pref_dir.c_str());
    std::string fn = coot::util::append_dir_file(pref_dir, file_name);
 
    std::ofstream f(fn.c_str());
    if (f) {
       f << contents << std::endl;
+   } else {
+      std::cout << "WARNING:: failed to write preference file " << fn << std::endl;
    }
    f.close();
 }

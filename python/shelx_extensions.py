@@ -122,7 +122,7 @@ def add_module_shelx():
 
 def shelx_ins_strings(imol):
 
-    ins_tmp_file = "coot-tmp.ins"
+    ins_tmp_file = "bcoot-tmp.ins"
     write_shelx_ins_file(imol, ins_tmp_file)
     lines = []
     try:

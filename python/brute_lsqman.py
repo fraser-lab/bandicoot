@@ -32,8 +32,8 @@ def brute_lsqman(pdb1_imol, pdb2_imol):
     
     lsqman_command = "lsqman"
     command_line_args = [" -b "]
-    data_lines = ["re m1 coot-tmp1.pdb",
-                  "re m2 coot-tmp2.pdb",
+    data_lines = ["re m1 bcoot-tmp1.pdb",
+                  "re m2 bcoot-tmp2.pdb",
                   "brute m1 a m2 a 50 25 100",
                   "imp m1 * m2 *", 
                   "app m1 m2",
@@ -41,8 +41,8 @@ def brute_lsqman(pdb1_imol, pdb2_imol):
                   "quit"]
     lsqman_log = "coot-lsqman" + str(lsqman_count) + ".log"
 
-    write_pdb_file(pdb1_imol, "coot-tmp1.pdb")
-    write_pdb_file(pdb2_imol, "coot-tmp2.pdb")
+    write_pdb_file(pdb1_imol, "bcoot-tmp1.pdb")
+    write_pdb_file(pdb2_imol, "bcoot-tmp2.pdb")
     status = popen_command(lsqman_command, command_line_args, data_lines, 
               lsqman_log, True)
     if (status == 0): # lsqman ran OK

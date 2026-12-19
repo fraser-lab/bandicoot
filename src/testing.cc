@@ -22,6 +22,7 @@
 #if defined (USE_PYTHON)
 #include "Python.h"  // before system includes to stop "POSIX_C_SOURCE" redefined problems
 #endif
+#include "utils/bcoot-env.hh"
 
 #include "compat/coot-sysdep.h"
 
@@ -98,7 +99,7 @@ coot::protein_geometry testing_data::geom;
 std::string greg_test(const std::string &file_name) {
 
    std::string dd;
-   const char *c = getenv("COOT_TEST_DATA_DIR");
+   const char *c = bcoot_getenv("BCOOT_TEST_DATA_DIR");
    if (c) {
       dd = c;
       dd += "/";
@@ -2368,7 +2369,7 @@ int test_ccp4srs() {
 #ifdef HAVE_CCP4SRS   
    int status = 0;
    testing_data t;
-   const char *sbase_dir = getenv("COOT_SBASE_DIR");
+   const char *sbase_dir = bcoot_getenv("BCOOT_SBASE_DIR");
    if (sbase_dir) {
       std::string sbase_monomer_dir = sbase_dir;
       int init_status = t.geom.init_ccp4srs(sbase_monomer_dir);
@@ -2910,7 +2911,7 @@ int test_position_residue_by_internal_coords() {
    testing_data t;
    int idealised_flag = 1;
 
-   const char *sbase_dir = getenv("COOT_CCP4SRS_DIR");
+   const char *sbase_dir = bcoot_getenv("BCOOT_CCP4SRS_DIR");
    if (sbase_dir) {
       std::string sbase_monomer_dir = sbase_dir;
       int init_status = t.geom.init_ccp4srs(sbase_monomer_dir);

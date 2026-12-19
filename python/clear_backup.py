@@ -1,4 +1,4 @@
-#    clear_backup.py -- tidy up old files in coot-backup/
+#    clear_backup.py -- tidy up old files in bcoot-backup/
 #
 #    Copyright (C) <year>  <name of author>
 #
@@ -61,13 +61,14 @@ def backup_files_in_dir(directory):
 
 
 def backup_dirs():
-    """The backup directories in play: $COOT_BACKUP_DIR and/or ./coot-backup."""
+    """The backup directories in play: $BCOOT_BACKUP_DIR and/or ./bcoot-backup.
+    Coot's coot-backup is left alone: Coot may still be using it."""
     dirs = []
-    backup_env = os.getenv('COOT_BACKUP_DIR')
+    backup_env = (os.getenv('BCOOT_BACKUP_DIR') or os.getenv('COOT_BACKUP_DIR'))
     if backup_env:
         dirs.append(backup_env)
-    if os.path.isdir("coot-backup"):
-        dirs.append(os.path.normpath("./coot-backup"))
+    if os.path.isdir("bcoot-backup"):
+        dirs.append(os.path.normpath("./bcoot-backup"))
     return dirs
 
 

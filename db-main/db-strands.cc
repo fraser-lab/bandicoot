@@ -22,6 +22,7 @@
 
 // for directory reading
 #include <sys/types.h>   
+#include "utils/bcoot-env.hh"
 #include <dirent.h>
 
 #include "geometry/main-chain.hh"
@@ -35,9 +36,9 @@
 
 coot::db_strands::db_strands() {
    
-   const char *ds = getenv("COOT_REF_SEC_STRUCTS");
+   const char *ds = bcoot_getenv("BCOOT_REF_SEC_STRUCTS");
    if (!ds) {
-      const char *d = getenv("COOT_REF_STRUCTS");
+      const char *d = getenv("BCOOT_REF_STRUCTS");
       if (d)
 	 ref_str_dir_str = d;
       else {
@@ -50,7 +51,7 @@ coot::db_strands::db_strands() {
 
 	 // Before 20080403
 // 	 ref_str_dir_str = "Undefined";
-// 	 std::cout << "WARNING:: reference structure directory undefined. COOT_REF_STRUCTS currently "
+// 	 std::cout << "WARNING:: reference structure directory undefined. BCOOT_REF_STRUCTS currently "
 // 		   << "\n"
 // 		   << "WARNING:: won't do\n";
       }

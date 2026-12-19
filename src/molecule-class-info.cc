@@ -25,6 +25,7 @@
 #ifdef USE_PYTHON
 #include "Python.h"  // before system includes to stop "POSIX_C_SOURCE" redefined problems
 #endif
+#include "utils/bcoot-env.hh"
 
 #include "compat/coot-sysdep.h"
 #include "bandicoot-pixel-scale.hh"
@@ -7341,10 +7342,10 @@ molecule_class_info_t::make_backup() { // changes history details
 
    graphics_info_t g;
    if (backup_this_molecule) {
-      std::string backup_dir("coot-backup");
+      std::string backup_dir("bcoot-backup");
 
       //shall we use the environment variable instead?
-      char *env_var = getenv("COOT_BACKUP_DIR");
+      char *env_var = bcoot_getenv("BCOOT_BACKUP_DIR");
       if (env_var) {
          struct stat buf;
 
@@ -7372,7 +7373,7 @@ molecule_class_info_t::make_backup() { // changes history details
             // fallback to making a directory in $HOME
             std::string home_dir = coot::get_home_dir();
             if (! home_dir.empty()) {
-               backup_dir = coot::util::append_dir_dir(home_dir, "coot-backup");
+               backup_dir = coot::util::append_dir_dir(home_dir, "bcoot-backup");
                dirstat = make_maybe_backup_dir(backup_dir);
                if (dirstat != 0) {
                   std::cout << "WARNING:: backup directory "<< backup_dir

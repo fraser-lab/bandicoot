@@ -205,7 +205,7 @@ if (use_gui_qm != 2):
 ##               print "here with residue name", comp_id
 ##               s = get_SMILES_for_comp_id_from_pdbe(comp_id)
 ##               if (isinstance(s, str)):
-##                   pdbe_cif_file_name = os.path.join("coot-download", "PDBe-" + comp_id + ".cif")
+##                   pdbe_cif_file_name = os.path.join("bcoot-download", "PDBe-" + comp_id + ".cif")
 ##                   import_from_3d_generator_from_mdl(pdbe_cif_file_name, comp_id)
 
 ##        add_simple_coot_menu_menuitem(

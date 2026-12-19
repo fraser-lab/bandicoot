@@ -20,7 +20,7 @@
 import os
 home_dir = os.getenv('HOME')
 if (not home_dir and os.name == 'nt'):
-        home_dir = os.getenv('COOT_HOME')
+        home_dir = (os.getenv('BCOOT_HOME') or os.getenv('COOT_HOME'))
 
 project_dir = os.path.join(home_dir, "Projects", "coot", "python-tests")
 unittest_filename = os.path.join(project_dir, "coot_unittest.py")
@@ -49,7 +49,7 @@ def exec_file(filename):
             print("BL INFO:: could not find directory ../%s" %unittest_dir)
             # search, starting from HOME
             if (os.name == 'nt'):
-                home = os.getenv("COOT_HOME")
+                home = (os.getenv("BCOOT_HOME") or os.getenv("COOT_HOME"))
             else:
                 home = os.getenv("HOME")
             # now we assume its in ~/Projects/coot

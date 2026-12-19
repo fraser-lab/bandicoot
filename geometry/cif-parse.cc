@@ -22,6 +22,7 @@
  */
 
 #include <string.h>
+#include "utils/bcoot-env.hh"
 #include <iostream>
 #include <fstream>
 #include <map>
@@ -1865,7 +1866,7 @@ coot::protein_geometry::add_chem_mod(mmdb::mmcif::PLoop mmCIFLoop) {
 int 
 coot::protein_geometry::init_standard() {
 
-   // So, first we check if COOT_REFMAC_LIB_DIR has been set.  If it
+   // So, first we check if BCOOT_REFMAC_LIB_DIR has been set.  If it
    // try to use it.  If the directory fails to exist, try next...
    //
    // Next, try CLIBD_MON (which is e.g." ~/ccp4/ccp4-6.0/lib/data/monomers")
@@ -1888,16 +1889,16 @@ coot::protein_geometry::init_standard() {
    // struct stat buf;
    char *cmld = NULL;
 
-   char *s = getenv("COOT_REFMAC_LIB_DIR");
+   char *s = bcoot_getenv("BCOOT_REFMAC_LIB_DIR");
    // it is not refmac, it's CCP4
    if (! s)
-      s = getenv("COOT_MONOMER_LIB_DIR");
+      s = bcoot_getenv("BCOOT_MONOMER_LIB_DIR");
    if (! s)
-      s = getenv("COOT_CCP4_LIB_DIR");
+      s = bcoot_getenv("BCOOT_CCP4_LIB_DIR");
    if (s) {
       if (! is_dir_or_link(s)) { 
 	 env_dir_fails = 1;
-	 std::cout << "WARNING:: Coot REFMAC dictionary override COOT_REFMAC_LIB_DIR"
+	 std::cout << "WARNING:: Coot REFMAC dictionary override BCOOT_REFMAC_LIB_DIR"
 		   << "failed to find a dictionary " << s << std::endl;
       } else {
 	 mon_lib_dir = s;
@@ -1905,8 +1906,8 @@ coot::protein_geometry::init_standard() {
    }
 
    if (!s || env_dir_fails) {
-      cmld = getenv("COOT_MONOMER_LIB_DIR"); // for phenix.
-      // we find $COOT_MONOMER_LIB_DIR/a/ALA.cif
+      cmld = bcoot_getenv("BCOOT_MONOMER_LIB_DIR"); // for phenix.
+      // we find $BCOOT_MONOMER_LIB_DIR/a/ALA.cif
       if (cmld) {
 	 mon_lib_dir = cmld;
       }
@@ -1914,7 +1915,7 @@ coot::protein_geometry::init_standard() {
       
    if (!s || env_dir_fails) {
 
-      // OK, so COOT_REFMAC_LIB_DIR didn't provide a library.
+      // OK, so BCOOT_REFMAC_LIB_DIR didn't provide a library.
 
       // Next try CLIBD_MON:
       s = getenv("CLIBD_MON");
@@ -1959,10 +1960,10 @@ coot::protein_geometry::init_standard() {
 	       mon_lib_dir = hardwired_default_place;
 	    } else {
 
-	       // OK, let's look for $COOT_PREFIX/share/coot/lib (as you
+	       // OK, let's look for $BCOOT_PREFIX/share/coot/lib (as you
 	       // would with the binary distros)
 
-	       s = getenv("COOT_PREFIX");
+	       s = getenv("BCOOT_PREFIX");
 	       if (s) {
 		  std::string lib_dir = util::append_dir_dir(s, "share");
 		  lib_dir = util::append_dir_dir(lib_dir, "coot");
@@ -1970,10 +1971,10 @@ coot::protein_geometry::init_standard() {
 		  if (is_dir_or_link(lib_dir)) {
 		     mon_lib_dir = lib_dir;
 		  } else {
-		     std::cout << "WARNING:: COOT_PREFIX set, but no dictionary lib found\n";
+		     std::cout << "WARNING:: BCOOT_PREFIX set, but no dictionary lib found\n";
 		  }
 	       } else {
-		  std::cout << "WARNING:: COOT_PREFIX not set, all attemps to "
+		  std::cout << "WARNING:: BCOOT_PREFIX not set, all attemps to "
 			    << "find dictionary lib failed\n";
 	       }
 	    }

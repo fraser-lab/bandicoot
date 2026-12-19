@@ -95,10 +95,10 @@ def checkCootAndReportErrors():
 
 This problem is typically caused by running Coot on a computer with an old version of CCP4 (&lt;6.2) installed.  If this is the case, there are two solutions:
 
-1) Set $COOT_REFMAC_LIB_DIR to
+1) Set $BCOOT_REFMAC_LIB_DIR to
 /path/to/Coot/share/coot/lib before running Coot.
 Under Bash, this can be done with the command:
-  export COOT_REFMAC_LIB_DIR=/path/to/coot/share/coot/lib
+  export BCOOT_REFMAC_LIB_DIR=/path/to/coot/share/coot/lib
 with /path/to/coot replaced by the appropriate Coot directory.
 
 2) Upgrade your CCP4 installation to 6.2 or newer.""")

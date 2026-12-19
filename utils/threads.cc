@@ -1,5 +1,6 @@
 
 #include <stdexcept>
+#include "bcoot-env.hh"
 #include <iostream>
 #include "coot-utils.hh"
 
@@ -35,7 +36,7 @@ unsigned int coot::get_max_number_of_threads() {
    // is this initially set to 0 by the compiler?
    //
    if (coot_n_threads == 0) {
-      const char *e = getenv("COOT_N_THREADS");
+      const char *e = bcoot_getenv("BCOOT_N_THREADS");
       if (e) {
 	 try {
 	    // can throw an runtime_error exception on unable to convert

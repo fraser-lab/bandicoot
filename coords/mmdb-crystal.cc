@@ -1120,7 +1120,7 @@ int set_mmdb_cell_and_symm(atom_selection_container_t asc,
 
 atom_selection_container_t read_standard_residues() {
 
-   std::string standard_env_dir = "COOT_STANDARD_RESIDUES";
+   std::string standard_env_dir = "BCOOT_STANDARD_RESIDUES";
    atom_selection_container_t standard_residues_asc;
    
    const char *filename = getenv(standard_env_dir.c_str());

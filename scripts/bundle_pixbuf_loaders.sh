@@ -23,7 +23,7 @@
 #
 # The loaders.cache file is NOT generated here; setup.sh runs
 # gdk-pixbuf-query-loaders at install time to write a cache with paths
-# absolute to the user's extracted install location. coot.in exports
+# absolute to the user's extracted install location. bcoot.in exports
 # GDK_PIXBUF_MODULEDIR / GDK_PIXBUF_MODULE_FILE so GTK uses the bundled
 # loaders+cache instead of the system ones.
 #

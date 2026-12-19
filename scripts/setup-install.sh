@@ -305,7 +305,7 @@ fi
 # SVG / ...) under lib/gdk-pixbuf-2.0/2.10.0/loaders/. The companion
 # loaders.cache file lists each loader's absolute path, so it has to be
 # (re)generated on the user's machine -- wherever they extracted the
-# tarball. coot.in points GTK at this cache via GDK_PIXBUF_MODULE_FILE.
+# tarball. bcoot.in points GTK at this cache via GDK_PIXBUF_MODULE_FILE.
 
 PIXBUF_LOADERS_DIR="$INSTALL_DIR/lib/gdk-pixbuf-2.0/2.10.0/loaders"
 PIXBUF_CACHE="$INSTALL_DIR/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
@@ -357,7 +357,7 @@ fi
 # back to scanning its COMPILED-IN module directory -- which is Homebrew's, since
 # the bundled GTK is Homebrew's build. On a machine that has Homebrew's gtk+2
 # that loads a second copy of gtk/gdk/gio into the process ("Class GdkQuartzView
-# is implemented in both ..."). coot.in exports GTK_IM_MODULE_FILE at this path.
+# is implemented in both ..."). bcoot.in exports GTK_IM_MODULE_FILE at this path.
 IM_MODULES_DIR="$INSTALL_DIR/lib/gtk-2.0/2.10.0/immodules"
 IM_CACHE="$INSTALL_DIR/lib/gtk-2.0/2.10.0/gtk.immodules"
 IM_QUERY_BIN="$INSTALL_DIR/libexec/gtk-query-immodules-2.0"

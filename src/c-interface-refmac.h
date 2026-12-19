@@ -69,11 +69,11 @@
 
 BEGIN_C_DECLS
 
-#ifndef COOT_SCHEME_DIR
-#define COOT_SCHEME_DIR "COOT_SCHEME_DIR"
+#ifndef BCOOT_SCHEME_DIR
+#define BCOOT_SCHEME_DIR "BCOOT_SCHEME_DIR"
 #endif
-#ifndef COOT_PYTHON_DIR
-#define COOT_PYTHON_DIR "COOT_PYTHON_DIR"
+#ifndef BCOOT_PYTHON_DIR
+#define BCOOT_PYTHON_DIR "BCOOT_PYTHON_DIR"
 #endif
 
 /*  this is the option menu callback - does nothing. */

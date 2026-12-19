@@ -21,6 +21,7 @@
 
 
 #include <algorithm>
+#include "utils/bcoot-env.hh"
 #include <iomanip>
 #include <stdlib.h>
 #include <string.h> // strlen, strcpy for interface to CCP4SRS.
@@ -147,7 +148,7 @@ coot::protein_geometry::matching_ccp4srs_residues_names(const std::string &compo
 
 // return mmdb ccp4srs return codes
 //
-// Try to use the MONOMER_DIR_STR, ie. COOT_CCP4SRS_DIR first, if that
+// Try to use the MONOMER_DIR_STR, ie. BCOOT_CCP4SRS_DIR first, if that
 // fails then use the fallback directory ccp4srs_monomer_dir_in
 // 
 int
@@ -161,7 +162,7 @@ coot::protein_geometry::init_ccp4srs(const std::string &ccp4srs_monomer_dir_in) 
    int RC = ccp4srs::CCP4SRS_FileNotFound; // initial status.
    // std::cout << "init_ccp4srs() with " << ccp4srs_monomer_dir_in << std::endl;
    std::string dir;
-   const char *d1 = getenv(MONOMER_DIR_STR); // "COOT_CCP4SRS_DIR"
+   const char *d1 = bcoot_getenv(MONOMER_DIR_STR); // "BCOOT_CCP4SRS_DIR"
    const char *d2 = getenv("CCP4");
 
    if (d1) {

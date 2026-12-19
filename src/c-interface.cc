@@ -939,7 +939,7 @@ int handle_read_draw_molecule_with_recentre(const char *filename,
 	    // Everything above is Coot's own lookup and it is silent: the residue
 	    // types with no dictionary are collected, try_dynamic_add() searches
 	    // the monomer library for each (which since u70 reaches a CCP4 library
-	    // through CLIBD_MON / COOT_REFMAC_LIB_DIR), and if that finds nothing
+	    // through CLIBD_MON / BCOOT_REFMAC_LIB_DIR), and if that finds nothing
 	    // the molecule is simply drawn. The user learns about it later, from
 	    // "Refinement setup failure. Failed to find restraints for: X" the
 	    // first time they try to refine -- which is a poor moment to find out
@@ -6945,10 +6945,10 @@ PyObject *safe_python_command_with_return(const std::string &python_cmd) {
       PyObject *pName, *pModule;
       PyObject *globals;
       PyObject *pValue = NULL;
-      // include $COOT_PYTHON_DIR in module search path
+      // include $BCOOT_PYTHON_DIR in module search path
       // but is alread (except for windows - shall fix BL)
       //PyRun_SimpleString("import sys, os");
-      //PyRun_SimpleString("sys.path.append(os.getenv('COOT_PYTHON_DIR'))");
+      //PyRun_SimpleString("sys.path.append(os.getenv('BCOOT_PYTHON_DIR'))");
 
       // Build the name object
       const char *modulename = "__main__";
@@ -7418,13 +7418,13 @@ void post_scheme_scripting_window() {
      // we don't get a proper status from guile_gui_loaded_flag so
      // lets check again here whether MAPVIEW_GUI_DIR was defined.
      char *t;
-     t = getenv(COOT_SCHEME_DIR); // was #defined
+     t = getenv(BCOOT_SCHEME_DIR); // was #defined
      if (t) {
-        std::cout << COOT_SCHEME_DIR << " was defined to be " << t << std::endl
+        std::cout << BCOOT_SCHEME_DIR << " was defined to be " << t << std::endl
                   << "   but loading of scripting window scheme code failed."
                   << "   Nevertheless you will get a simple scripting window."
                   << std::endl;
-        // load the fallback window if we have COOT_SCHEME_DIR (only Windows?!)
+        // load the fallback window if we have BCOOT_SCHEME_DIR (only Windows?!)
         // only for gtk2!
 
         GtkWidget *window;
@@ -7436,7 +7436,7 @@ void post_scheme_scripting_window() {
         gtk_widget_show(window);
 
      } else {
-        std::cout << COOT_SCHEME_DIR << " was not defined - cannot open ";
+        std::cout << BCOOT_SCHEME_DIR << " was not defined - cannot open ";
         std::cout << "scripting window" << std::endl;
      }
   }
@@ -7650,7 +7650,7 @@ run_state_file() {
    }
 #else 
 #ifdef USE_PYTHON
-   filename = "0-coot.state.py";
+   filename = coot::bcoot_or_coot_file("", "0-bcoot.state.py", "0-coot.state.py");
    struct stat buf;
    int status = stat(filename.c_str(), &buf);
    if (status == 0) { 
@@ -7665,7 +7665,7 @@ run_state_file() {
 void
 run_state_file_py() { 
    std::string filename;
-   filename = "0-coot.state.py";
+   filename = coot::bcoot_or_coot_file("", "0-bcoot.state.py", "0-coot.state.py");
    struct stat buf;
    int status = stat(filename.c_str(), &buf);
    if (status == 0) { 
@@ -7698,7 +7698,7 @@ run_state_file_maybe() {
    std::string filename("0-coot.state.scm");
 #ifdef USE_PYTHON
 #ifndef USE_GUILE
-   filename = "0-coot.state.py";
+   filename = coot::bcoot_or_coot_file("", "0-bcoot.state.py", "0-coot.state.py");
 #endif
 #endif
    graphics_info_t g;
@@ -7741,7 +7741,7 @@ GtkWidget *wrapped_create_run_state_file_dialog() {
 #else
 // BL says:: we might want to have it in python too
 #ifdef USE_PYTHON
-   std::string filename("0-coot.state.py");
+   std::string filename = coot::bcoot_or_coot_file("", "0-bcoot.state.py", "0-coot.state.py");
 #else
    std::string filename("0-coot.state.scm"); // unusual
 #endif // python
@@ -7768,7 +7768,7 @@ GtkWidget *wrapped_create_run_state_file_dialog() {
 #ifdef USE_PYTHON
 GtkWidget *wrapped_create_run_state_file_dialog_py() {
 
-   std::string filename("0-coot.state.py");
+   std::string filename = coot::bcoot_or_coot_file("", "0-bcoot.state.py", "0-coot.state.py");
    short int il = 1;
    GtkWidget *w = create_run_state_file_dialog();
 
@@ -8432,7 +8432,7 @@ int handle_shelx_fcf_file_internal(const char *filename) {
 }
 
 
-/* Use the environment variable COOT_REFMAC_LIB_DIR to find cif files
+/* Use the environment variable BCOOT_REFMAC_LIB_DIR to find cif files
    in subdirectories and import them all. */
 void import_all_refmac_cifs() {
 
@@ -10109,7 +10109,7 @@ void load_tutorial_model_and_data() {
    // implement this                                    
 
    /*                                           
-	   (let* ((prefix-dir (getenv "COOT_PREFIX")))
+	   (let* ((prefix-dir (getenv "BCOOT_PREFIX")))
 
 	     (let* ((pkg-data-dir
 		     (if (string? prefix-dir)

@@ -25,6 +25,7 @@
 #ifdef USE_PYTHON
 #include "Python.h"  // before system includes to stop "POSIX_C_SOURCE" redefined problems
 #endif
+#include "utils/bcoot-env.hh"
 
 #include "compat/coot-sysdep.h"
 #include "coot-utils/coot-package-paths.hh"
@@ -85,7 +86,7 @@ void preferences() {
 
 // ---------------------------------------------------------------------------
 // Bandicoot: configurable atom-pick radii (Preferences > Pick Atom).
-// Persisted in ~/.coot-preferences/bandicoot-pick-atom-radius as four
+// Persisted in ~/.bcoot-preferences/bandicoot-pick-atom-radius as four
 // whitespace-separated floats (one per line), in this order:
 //    1. static-atom radius        (pick_atom_dist_cutoff)
 //    2. symmetry-atom radius      (symm_pick_atom_dist_cutoff)
@@ -96,9 +97,7 @@ void preferences() {
 // only stored the first value) - missing ones keep their defaults.
 // ---------------------------------------------------------------------------
 static std::string bandicoot_pick_radius_dir() {
-   std::string home = coot::get_home_dir();
-   if (home.empty()) return "";
-   return home + "/.coot-preferences";
+   return coot::bcoot_preferences_dir();
 }
 
 void bandicoot_save_pick_atom_radius() {
@@ -127,7 +126,7 @@ void bandicoot_load_pick_atom_radius() {
 }
 
 // Persisted native-sidebar (model-toolbar) dock state, in
-// ~/.coot-preferences/bandicoot-sidebar-docked ("1" docked / "0" undocked). The
+// ~/.bcoot-preferences/bandicoot-sidebar-docked ("1" docked / "0" undocked). The
 // "Dock Toolbar?" preference and the sidebar's Dock/Undock menu write it; startup
 // (bandicoot_sidebar_dock_default) reads it. Default = docked when the file is
 // absent. (The native sidebar's dock state is NOT part of Coot's own preferences
@@ -152,7 +151,7 @@ extern "C" int bandicoot_load_sidebar_docked(void) {
 }
 
 // Persisted side the docked sidebar sits on, in
-// ~/.coot-preferences/bandicoot-sidebar-position, in Coot's numbering (0 right,
+// ~/.bcoot-preferences/bandicoot-sidebar-position, in Coot's numbering (0 right,
 // 1 left, 3 bottom). Written when the user picks a side; default = right. Coot's
 // own set_model_toolbar_docked_position() is not used for this: in Bandicoot it
 // is inert, yet the preferences file calls it at every start.
@@ -173,7 +172,7 @@ extern "C" int bandicoot_load_sidebar_position(void) {
    return 0;   // default: right
 }
 // Persisted sidebar icon size in points, in
-// ~/.coot-preferences/bandicoot-sidebar-icon-size: one of 24, 20, 16, 12;
+// ~/.bcoot-preferences/bandicoot-sidebar-icon-size: one of 24, 20, 16, 12;
 // default 12.
 extern "C" void bandicoot_save_sidebar_icon_size(int points) {
    std::string dir = bandicoot_pick_radius_dir();
@@ -191,7 +190,7 @@ extern "C" int bandicoot_load_sidebar_icon_size(void) {
    }
    return 12;   // default
 }
-// Persisted wx top toolbar, in ~/.coot-preferences/bandicoot-top-toolbar: the
+// Persisted wx top toolbar, in ~/.bcoot-preferences/bandicoot-top-toolbar: the
 // display style (1 icons, 2 icons and text; 3, text, is no longer offered) on the first line, then one
 // item id per line, in order, for the part of the toolbar the user arranges.
 // False when there is no saved toolbar, so the caller uses its defaults.
@@ -215,7 +214,7 @@ void bandicoot_save_top_toolbar(int style, const std::vector<std::string> &ids) 
    for (const std::string &id : ids) f << id << std::endl;
 }
 // Persisted wx top toolbar icon size in points, in
-// ~/.coot-preferences/bandicoot-top-toolbar-icon-size: one of 20, 24, 28, 32;
+// ~/.bcoot-preferences/bandicoot-top-toolbar-icon-size: one of 20, 24, 28, 32;
 // 0 when absent or not one of those, so the caller uses its default.
 int bandicoot_load_top_toolbar_icon_size() {
    std::string dir = bandicoot_pick_radius_dir();
@@ -234,7 +233,7 @@ void bandicoot_save_top_toolbar_icon_size(int points) {
    if (f) f << points << std::endl;
 }
 // Persisted "Dock Sequence View Dialog?" preference, in
-// ~/.coot-preferences/bandicoot-sequence-view-docked ("1" docked / "0" floating).
+// ~/.bcoot-preferences/bandicoot-sequence-view-docked ("1" docked / "0" floating).
 // Same self-contained store as the sidebar dock above; read by nsv() when the
 // sequence view is opened, written by the General->Dialogs Yes/No radios.
 // Default = docked when absent.
@@ -257,7 +256,7 @@ extern "C" int bandicoot_load_sequence_view_docked(void) {
 }
 
 // Persisted "Max. sequences shown" preference, in
-// ~/.coot-preferences/bandicoot-sequence-view-max-chains. Same self-contained store
+// ~/.bcoot-preferences/bandicoot-sequence-view-max-chains. Same self-contained store
 // as the dock flag above.
 //
 // Expressed in SEQUENCES (chains) rather than pixels because that is the unit the
@@ -584,7 +583,7 @@ static void bandicoot_add_pick_atom_tab(GtkWidget *prefs) {
 //   * a dataset->ligand index CSV (columns "dataset id","ligand id")
 //   * a root directory of per-ligand .pdb/.cif subdirectories
 // They are stored as two lines (index path, cifs dir) in
-// ~/.coot-preferences/bandicoot-pandda and read DIRECTLY by the Python driver
+// ~/.bcoot-preferences/bandicoot-pandda and read DIRECTLY by the Python driver
 // (python/bandicoot_pandda.py) -- no SWIG / C<->Python plumbing. This tab is the
 // editor. Designed to grow (more ligand settings later, e.g. a "starting state").
 static GtkWidget *bcoot_ligands_index_entry = NULL;
@@ -592,7 +591,7 @@ static GtkWidget *bcoot_ligands_cifs_entry  = NULL;
 static GtkWidget *bcoot_ligands_split_yes   = NULL;   // "Ligand Splitting" Yes radio
 
 static std::string bandicoot_ligands_config_path() {
-   std::string dir = bandicoot_pick_radius_dir();   // ~/.coot-preferences
+   std::string dir = bandicoot_pick_radius_dir();   // ~/.bcoot-preferences
    if (dir.empty()) return "";
    return dir + "/bandicoot-pandda";
 }
@@ -651,7 +650,7 @@ static void bcoot_ligands_split_toggled(GtkToggleButton *b, gpointer u) {
    bandicoot_save_ligands_config();      // persist on either Yes/No toggle
 }
 
-// PanDDA UI-mode default, persisted in ~/.coot-preferences/bandicoot-pandda-uimode
+// PanDDA UI-mode default, persisted in ~/.bcoot-preferences/bandicoot-pandda-uimode
 // as a single int: 0 = Full (pandda.inspect), 1 = Basic, 2 = Expanded. Read by
 // the PanDDA dialog when it opens (bandicoot_load_pandda_uimode, non-static).
 void bandicoot_save_pandda_uimode(int mode) {
@@ -729,7 +728,7 @@ static void bcoot_ligands_add_row(GtkWidget *tbl, int row, const char *label_tex
 // finds them (that is the PanDDA tab, which this file used to call "Ligands").
 //
 // Settings stored one int to a line in
-// ~/.coot-preferences/bandicoot-ligand-behaviour:
+// ~/.bcoot-preferences/bandicoot-ligand-behaviour:
 //
 //   line 0   rename placeholder comp ids automatically?
 //   line 1   if not automatic, offer the rename dialog at all?
@@ -755,7 +754,7 @@ static GtkWidget *bcoot_lig_show_rename_box   = NULL;   // greyed when moot
 static GtkWidget *bcoot_lig_show_generate_box = NULL;
 
 static std::string bandicoot_ligand_behaviour_path() {
-   std::string dir = bandicoot_pick_radius_dir();   // ~/.coot-preferences
+   std::string dir = bandicoot_pick_radius_dir();   // ~/.bcoot-preferences
    if (dir.empty()) return "";
    return dir + "/bandicoot-ligand-behaviour";
 }
@@ -1079,7 +1078,7 @@ static void bandicoot_fixup_preferences(GtkWidget *prefs) {
 
    // 5. Add a "Dock Sequence View Dialog?" Yes/No frame in the Dialogs section,
    //    beside the "Dock Accept/Reject Dialog?" frame. Persists to
-   //    ~/.coot-preferences/bandicoot-sequence-view-docked; takes effect the next
+   //    ~/.bcoot-preferences/bandicoot-sequence-view-docked; takes effect the next
    //    time the Sequence View is opened (nsv() reads it).
    {
       GtkWidget *ar_rb    = lookup_widget(prefs, "preferences_dialog_accept_docked_radiobutton");
@@ -1879,12 +1878,10 @@ void save_preferences() {
   if (! g.run_startup_scripts_flag)
      return;
   
-  std::string tmp_directory = coot::get_home_dir();
-  if (!tmp_directory.empty()) {
-    directory = tmp_directory;
-  }
-
-  directory += "/.coot-preferences/";
+  std::string prefs_dir = coot::bcoot_preferences_dir();
+  if (prefs_dir.empty())
+     prefs_dir = coot::util::append_dir_dir(directory, ".bcoot-preferences");
+  directory = prefs_dir + "/";
 
   int status = make_directory_maybe(directory.c_str());
   if (status != 0) {
@@ -1899,7 +1896,7 @@ void save_preferences() {
     istat = g.save_preference_file(file_name, il);
 #endif // USE_GUILE
 #ifdef USE_PYTHON
-    preferences_name = "coot_preferences.py";
+    preferences_name = "bcoot_preferences.py";
     file_name = directory + preferences_name;
     il = 2;
     istat = g.save_preference_file(file_name, il);
@@ -2490,7 +2487,7 @@ void set_make_movie_mode(int make_movie_flag) {
 #ifdef USE_GUILE
 void try_load_scheme_extras_dir() {
 
-   char *s = getenv("COOT_SCHEME_EXTRAS_DIR");
+   char *s = bcoot_getenv("BCOOT_SCHEME_EXTRAS_DIR");
    if (s) {
 
 #if defined(WINDOWS_MINGW) || defined(_MSC_VER)
@@ -2503,7 +2500,7 @@ void try_load_scheme_extras_dir() {
 	 int status = stat(dirs[i].c_str(), &buf);
 	 if (status != 0) {
 	    std::cout << "WARNING:: no directory \"" << dirs[i] << "\""
-		      << " in COOT_SCHEME_EXTRAS_DIR " << s
+		      << " in BCOOT_SCHEME_EXTRAS_DIR " << s
 		      << std::endl;
 	 } else {
 	    if (S_ISDIR(buf.st_mode)) {
@@ -2554,7 +2551,7 @@ void try_load_scheme_extras_dir() {
 #ifdef USE_PYTHON
 void try_load_python_extras_dir() {
 
-   char *s = getenv("COOT_PYTHON_EXTRAS_DIR");
+   char *s = bcoot_getenv("BCOOT_PYTHON_EXTRAS_DIR");
    if (s) {
 #if defined(WINDOWS_MINGW) || defined(_MSC_VER)
       std::vector<std::string> dirs = coot::util::split_string(s, ";");
@@ -2566,7 +2563,7 @@ void try_load_python_extras_dir() {
 	 int status = stat(dirs[i].c_str(), &buf);
 	 if (status != 0) {
 	    std::cout << "WARNING:: no directory \"" << dirs[i] << "\""
-		      << " in COOT_PYTHON_EXTRAS_DIR " << s
+		      << " in BCOOT_PYTHON_EXTRAS_DIR " << s
 		      << std::endl;
 	 } else {
 	    if (S_ISDIR(buf.st_mode)) {

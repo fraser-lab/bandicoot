@@ -23,10 +23,10 @@ pdbe_file_name_tail = "ent"
 
 # sf example http://www.ebi.ac.uk/pdbe-srv/view/files/r4hrhsf.ent
 
-# 20151126-PE No, we can't have coot-download created on coot-startup, it must be
+# 20151126-PE No, we can't have bcoot-download created on coot-startup, it must be
 #             made only when we need it.
 # global coot_tmp_dir
-# coot_tmp_dir = get_directory("coot-download")
+# coot_tmp_dir = get_directory("bcoot-download")
 
 # e.g. (ebi-get-pdb "1crn")
 # 
@@ -106,7 +106,7 @@ def get_url_str(id, url_string, data_type, imol_coords_arg_list):
 
     #print "DEBUG:: in get_url_string:", id, url_string, data_type
 
-    coot_download_dir = get_directory("coot-download")
+    coot_download_dir = get_directory("bcoot-download")
     if (data_type == "pdb"):
        pdb_file_name = coot_download_dir + "/" + id + ".pdb." + pdbe_file_name_tail
        check_dir_and_get_url(coot_download_dir, pdb_file_name, url_string)
@@ -321,7 +321,7 @@ def get_eds_pdb_and_mtz(id):
                 # nonsense "pdbpdb_0001...ent" and testing for it.
                 return False
             down_code = legacy
-        dir_name = get_directory("coot-download")
+        dir_name = get_directory("bcoot-download")
         # mmCIF is what the download writes now; the .ent is only still
         # consulted so caches predating that change keep working.
         cif_file_name = os.path.join(dir_name,
@@ -380,7 +380,7 @@ def get_eds_pdb_and_mtz(id):
     if isinstance(cached_status, list):
         return cached_status
     else:
-        coot_tmp_dir = get_directory("coot-download")   
+        coot_tmp_dir = get_directory("bcoot-download")   
         r = coot_mkdir(coot_tmp_dir)
 
         if (r):

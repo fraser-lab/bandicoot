@@ -49,7 +49,7 @@ n * This program is distributed in the hope that it will be useful, but
 
 #include <mmdb2/mmdb_manager.h>
 #ifndef MONOMER_DIR_STR
-#define MONOMER_DIR_STR "COOT_CCP4SRS_DIR"
+#define MONOMER_DIR_STR "BCOOT_CCP4SRS_DIR"
 #endif 
 
 #include "lidia-core/lig-build.hh"

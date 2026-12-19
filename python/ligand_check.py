@@ -38,7 +38,7 @@ def get_metrics_for_ligand(imol, chain_id, res_no, ins_code,
             with_ligand_pdb_file_name = os.path.join(refmac_dir, stub_name + "-with-ligand.pdb")
 
             make_directory_maybe(refmac_dir)
-            make_directory_maybe("coot-refmac") # XYZOUT goes here
+            make_directory_maybe("bcoot-refmac") # XYZOUT goes here
             write_pdb_file(imol, with_ligand_pdb_file_name)
             r = refmac_calc_sfs_make_mtz_with_columns(with_ligand_pdb_file_name,
                                                       refmac_input_mtz_file_name,

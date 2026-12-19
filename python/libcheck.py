@@ -225,7 +225,7 @@ def monomer_molecule_from_3_let_code(code, dict_cif_libin,
 
     # do the files exist already?  If so, just read them in.
     if (ccp4i_project_dir == ""):
-      target_dir_name = "coot-ccp4"
+      target_dir_name = "bcoot-ccp4"
       dir_name = get_directory(target_dir_name)
       dir_prefix = os.path.normpath(dir_name)
     else:

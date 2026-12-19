@@ -47,7 +47,7 @@ def import_rcrane_wrapper():
        try:
            move(rcraneSettingsFilename, join(dirname(rcraneSettingsFilename), "rcrane.py.bak"))
        except IOError:
-           print("Cannot move ~/.coot-preferences/rcrane.py to ~/.coot-preferences/rcrane.py.bak")
+           print("Cannot move ~/.bcoot-preferences/rcrane.py to ~/.bcoot-preferences/rcrane.py.bak")
            return False
 
        #let the user know what we just did
@@ -56,7 +56,7 @@ def import_rcrane_wrapper():
        noticeDialog.set_markup("An old version of RCrane was detected.  Coot now includes "
            + "RCrane 1.1, which may be accessed via Extensions -> RCrane launch.  To prevent the "
            + "old version of RCrane from running, your "
-           + "~/.coot-preferences/rcrane.py file was moved to ~/.coot-preferences/rcrane.py.bak.")
+           + "~/.bcoot-preferences/rcrane.py file was moved to ~/.bcoot-preferences/rcrane.py.bak.")
        noticeDialog.run()
        noticeDialog.destroy()
 

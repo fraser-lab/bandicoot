@@ -25,6 +25,7 @@
 #ifdef USE_PYTHON
 #include "Python.h"  // before system includes to stop "POSIX_C_SOURCE" redefined problems
 #endif
+#include "utils/bcoot-env.hh"
 
 #include <stdlib.h>
 
@@ -3752,8 +3753,8 @@ molecule_class_info_t::get_minimol_pos(const coot::minimol::molecule &a_rotamer)
    return a_rotamer.get_pos();
 }
 
-// We have name_.  We use that to find backup files in coot-backup
-// dir.  If there is one and it is more recent that the file name_
+// We have name_.  We use that to find backup files in bcoot-backup
+// (or Coot's coot-backup) dir.  If there is one and it is more recent that the file name_
 // then restore for it and return 1.  Else return 0.
 coot::backup_file_info
 molecule_class_info_t::recent_backup_file_info() const {
@@ -3776,14 +3777,14 @@ molecule_class_info_t::recent_backup_file_info() const {
 #endif // MINGW
 
       // Let's make a string that we can glob:
-      // "coot-backup/thing.pdb*.pdb.gz"
+      // "bcoot-backup/thing.pdb*.pdb.gz"
 
       // c.f. make_backup():
-      char *es = getenv("COOT_BACKUP_DIR");
-      std::string backup_name_glob = "coot-backup/";
-      // very first check if COOT_BACKUP_DIR is defined
+      char *es = bcoot_getenv("BCOOT_BACKUP_DIR");
+      std::string backup_name_glob = "bcoot-backup/";
+      // very first check if BCOOT_BACKUP_DIR is defined
       if (es) {
-        // first we shall check if es, i.e. COOT_BACKUP_DIR actually exists
+        // first we shall check if es, i.e. BCOOT_BACKUP_DIR actually exists
         struct stat buf;
         int err = stat(es, &buf);
         if (!err) {
@@ -3801,15 +3802,22 @@ molecule_class_info_t::recent_backup_file_info() const {
          backup_name_glob += "/";
 #endif // MINGW
       }
-      backup_name_glob += t_name_glob;
+      std::vector<std::string> backup_name_globs = { backup_name_glob + t_name_glob };
+      // backups written before the folder was renamed are still offered
+      if (! es)
+         backup_name_globs.push_back("coot-backup/" + t_name_glob);
 
       // BANDICOOT: backups of mmCIF models are written as .cif, so both
       // formats are searched, compressed or not
       glob_t myglob;
       const char *extensions[] = { "*.pdb", "*.pdb.gz", "*.cif", "*.cif.gz" };
-      for (unsigned int ie=0; ie<4; ie++) {
-         std::string pattern = backup_name_glob + extensions[ie];
-         glob(pattern.c_str(), ie == 0 ? 0 : GLOB_APPEND, 0, &myglob);
+      bool first_glob = true;
+      for (const auto &name_glob : backup_name_globs) {
+         for (unsigned int ie=0; ie<4; ie++) {
+            std::string pattern = name_glob + extensions[ie];
+            glob(pattern.c_str(), first_glob ? 0 : GLOB_APPEND, 0, &myglob);
+            first_glob = false;
+         }
       }
       size_t count;
 

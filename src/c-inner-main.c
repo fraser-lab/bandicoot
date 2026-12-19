@@ -156,9 +156,9 @@ c_inner_main(void *closure, int argc, char** argv) {
   /* version 1.8 or above */
 #endif
 
-/*   First try to getenv COOT_SCHEME_DIR.
-     Recall that COOT_SCHEME_DIR is #defined to be "COOT_SCHEME_DIR" */
-  gui_lib = getenv(COOT_SCHEME_DIR);
+/*   First try to getenv BCOOT_SCHEME_DIR.
+     Recall that BCOOT_SCHEME_DIR is #defined to be "BCOOT_SCHEME_DIR" */
+  gui_lib = getenv(BCOOT_SCHEME_DIR);
 
   if (gui_lib) { 
     istat = stat(gui_lib, &buf);
@@ -167,10 +167,10 @@ c_inner_main(void *closure, int argc, char** argv) {
   if (istat || !gui_lib) {	/* failed or env var was not defined*/
 
 /*    so that failed, let's build the default directory from
-      $COOT_DATA_DIR (or PKGDATADIR as fallback) and stat it.
+      $BCOOT_DATA_DIR (or PKGDATADIR as fallback) and stat it.
 */
     {
-      const char *data_dir = getenv("COOT_DATA_DIR");
+      const char *data_dir = getenv("BCOOT_DATA_DIR");
       const char *base = (data_dir && data_dir[0]) ? data_dir : PKGDATADIR;
       tmp_str = (char *) malloc (strlen(base) + 9);
       strcpy (tmp_str, base);
@@ -184,7 +184,7 @@ c_inner_main(void *closure, int argc, char** argv) {
       gui_lib = NULL;
       printf("WARNING: Scheme directory: %s not found\n", tmp_str);
       printf("         and environment variable %s not defined\n", 
-	     COOT_SCHEME_DIR);
+	     BCOOT_SCHEME_DIR);
       printf("         or directory did not exist.\n");
     } 
   }
@@ -248,7 +248,9 @@ c_inner_main(void *closure, int argc, char** argv) {
 /* And now read the users own initialization code and preferences*/
 /* preferences only GTK2 */
 #if defined(WINDOWS_MINGW) || defined(_MSC_VER)
-  directory = getenv("COOT_HOME");
+  directory = getenv("BCOOT_HOME");
+  if (!directory)
+    directory = getenv("COOT_HOME");
   if (!directory) {
     // try to see if there is HOME, just in case
     directory = getenv("HOME");

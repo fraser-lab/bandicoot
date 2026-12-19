@@ -1139,7 +1139,7 @@ static NSArray<NSString *> *catalog_gtk_toolbar(GtkWidget *gtk_toolbar,
     return order;
 }
 
-// Look up an icon file under $COOT_PIXMAPS_DIR / $COOT_DATA_DIR/pixmaps,
+// Look up an icon file under $BCOOT_PIXMAPS_DIR / $BCOOT_DATA_DIR/pixmaps,
 // fall back to nil if the file doesn't exist. Sets the NSImage's `size`
 // to a toolbar-sized 24×24 so it lays out at the same scale as items
 // rendered from GtkImage via GTK_ICON_SIZE_LARGE_TOOLBAR. (NSImage's
@@ -1147,12 +1147,12 @@ static NSArray<NSString *> *catalog_gtk_toolbar(GtkWidget *gtk_toolbar,
 // the toolbar uses for layout; AppKit scales at draw time.)
 static NSImage *image_from_pixmaps_dir(const char *basename) {
     if (!basename || !*basename) return nil;
-    const char *dir = getenv("COOT_PIXMAPS_DIR");
+    const char *dir = getenv("BCOOT_PIXMAPS_DIR");
     char path[1024];
     if (dir && *dir) {
         snprintf(path, sizeof(path), "%s/%s", dir, basename);
     } else {
-        const char *data = getenv("COOT_DATA_DIR");
+        const char *data = getenv("BCOOT_DATA_DIR");
         if (!data || !*data) return nil;
         snprintf(path, sizeof(path), "%s/pixmaps/%s", data, basename);
     }
@@ -1572,7 +1572,7 @@ static NSWindow *bandicoot_get_status_window(void);
 // Defined just below; lazily resolves the floater + main NSWindows.
 static void bandicoot_resolve_sidebar_windows(void);
 // Persisted dock state (defined in c-interface-preferences.cc): the sidebar dock
-// choice survives restarts via ~/.coot-preferences/bandicoot-sidebar-docked.
+// choice survives restarts via ~/.bcoot-preferences/bandicoot-sidebar-docked.
 extern "C" void bandicoot_save_sidebar_docked(int docked);
 extern "C" int  bandicoot_load_sidebar_docked(void);
 // Defined in the Accept/Reject bar section; re-fit the A/R bar when the sidebar

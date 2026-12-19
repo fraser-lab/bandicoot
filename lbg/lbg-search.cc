@@ -23,6 +23,7 @@
 #ifdef USE_PYTHON
 #include <Python.h>
 #endif
+#include "utils/bcoot-env.hh"
 
 #include <fstream>
 
@@ -168,7 +169,7 @@ lbg_info_t::search() {
 	 // non-const protein_geometry *
 	 coot::protein_geometry *geom_p_local = new coot::protein_geometry;
 
-	 const char *d1 = getenv(MONOMER_DIR_STR); // "COOT_CCP4SRS_DIR"
+	 const char *d1 = bcoot_getenv(MONOMER_DIR_STR); // "BCOOT_CCP4SRS_DIR"
 	 std::string srs_dir = PKGDATADIR;
 	 if (d1)
 	    srs_dir = d1;

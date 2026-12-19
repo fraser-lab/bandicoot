@@ -288,7 +288,7 @@ def run_prosmart(imol_target, imol_ref, include_side_chains=False):
   extra arg: include_side_chains=False
   """
 
-  dir_stub = "coot-ccp4"
+  dir_stub = "bcoot-ccp4"
   make_directory_maybe(dir_stub)
   target_pdb_file_name = os.path.join(dir_stub,
                                       molecule_name_stub(imol_target, 0).replace(" ", "_") + "-prosmart.pdb")

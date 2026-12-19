@@ -2,12 +2,12 @@
 current_exe_dir=`dirname $0`
 
 if [ $current_exe_dir = . ] ; then 
-  COOT_PREFIX=`dirname $PWD`
+  BCOOT_PREFIX=`dirname $PWD`
 else 
-  COOT_PREFIX=`dirname "$current_exe_dir"`
+  BCOOT_PREFIX=`dirname "$current_exe_dir"`
 fi
 
-export COOT_DATA_DIR=$COOT_PREFIX/share/coot
+export BCOOT_DATA_DIR=$BCOOT_PREFIX/share/coot
 
-$COOT_PREFIX/libexec/lidia-bin $*
+$BCOOT_PREFIX/libexec/lidia-bin $*
 

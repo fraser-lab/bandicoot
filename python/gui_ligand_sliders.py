@@ -110,7 +110,7 @@ if (use_gui_qm != 2):
                 refmac_input_mtz_file_name = l[0]
             else:
                 refmac_input_mtz_file_name = mtz_file_name(imol_map)
-            refmac_dir = get_directory("coot-refmac")
+            refmac_dir = get_directory("bcoot-refmac")
 
             f_col_label, sigf_col_label, r_free_col_label = mtz_file_name2refinement_column_labels(refmac_input_mtz_file_name)
             print("    f_col_label:", f_col_label)

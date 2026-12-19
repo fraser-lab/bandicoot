@@ -209,8 +209,8 @@ INSTALL_PARENT="$(dirname "$INSTALL")"
 INSTALL_BASE="$(basename "$INSTALL")"
 
 # Rename the top-level dir to bandicoot-<version>/ inside the archive without a
-# copy (bsdtar -s path substitution, the macOS default). Inner symlinks (e.g.
-# bin/bcoot -> coot) are preserved because we do NOT dereference. GNU tar lacks
+# copy (bsdtar -s path substitution, the macOS default). Inner symlinks
+# are preserved because we do NOT dereference. GNU tar lacks
 # -s, so fall back to a staged copy (cp -RP preserves symlinks).
 # Three classes of build-seeded file are excluded, all for the same reason: they
 # are generated on THIS machine, they embed its absolute paths (a

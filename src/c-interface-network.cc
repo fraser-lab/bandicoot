@@ -493,8 +493,8 @@ fetch_alphafold_model_for_uniprot_id(const std::string &uniprot_id) {
    // Protein Structure Database 2026-05) only exist at v6. Older entries
    // generally still resolve at v3 too, but only v6 is universal now.
    std::string fn_tail = std::string("AF-") + uniprot_id + std::string("-F1-model_v6.pdb");
-   // make coot-download if needed
-   std::string download_dir = "coot-download";
+   // make bcoot-download if needed
+   std::string download_dir = "bcoot-download";
    download_dir = coot::get_directory(download_dir.c_str());
    std::string fn = coot::util::append_dir_file(download_dir, fn_tail);
    std::string url = std::string("https://alphafold.ebi.ac.uk/files/") + fn_tail;

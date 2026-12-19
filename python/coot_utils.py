@@ -267,14 +267,14 @@ class UsingActiveAtom:
         pass
 
 def coot_home():
-    """Return the normalized HOME directory (or COOT_HOME on Windows).
+    """Return the normalized HOME directory (or BCOOT_HOME on Windows).
     If not available, return False"""
     import os
     global have_mingw
     
     home = os.getenv('HOME')
     if (os.name == 'nt' and not have_mingw):
-        home = os.getenv('COOT_HOME')
+        home = (os.getenv('BCOOT_HOME') or os.getenv('COOT_HOME'))
     if not home:
         # no home!? Poor you.
         return False
@@ -285,12 +285,12 @@ def coot_home():
     
 # make the directory and return the directory name. If you cant make
 # it directly in this directory try to make it in $HOME. Return False
-# if complete failure. e.g. coot-ccp4 or coot-backup
+# if complete failure. e.g. bcoot-ccp4 or coot-backup
 #
 def get_directory(dir_name):
     """make the directory and return the directory name. If you cant make
     it directly in this directory try to make it in $HOME. Return False
-    if complete failure. e.g. coot-ccp4 or coot-backup"""
+    if complete failure. e.g. bcoot-ccp4 or coot-backup"""
 
     import os
     if os.path.isdir(dir_name):
@@ -328,21 +328,21 @@ def molecule_has_hydrogens(imol):
     return (molecule_has_hydrogens_raw(imol) == 1)
 
 def add_hydrogens_using_refmac(imol):
-    out_file_name = os.path.join("coot-refmac",
+    out_file_name = os.path.join("bcoot-refmac",
                                  molecule_name_stub(imol, 0) + '-needs-H.pdb') 
-    in_file_name = os.path.join("coot-refmac",
+    in_file_name = os.path.join("bcoot-refmac",
                                 molecule_name_stub(imol, 0) + '-with-H.pdb')
-    make_directory_maybe('coot-refmac')
+    make_directory_maybe('bcoot-refmac')
     write_pdb_file(imol, out_file_name)
     return add_hydrogens_using_refmac_inner(imol, in_file_name, out_file_name)
 
 
 def add_hydrogens_to_chain_using_refmac(imol, chain_id):
-    out_file_name = os.path.join("coot-refmac",
+    out_file_name = os.path.join("bcoot-refmac",
                                  molecule_name_stub(imol, 0) + '-chain-' + chain_id + '-needs-H.pdb') 
-    in_file_name = os.path.join("coot-refmac",
+    in_file_name = os.path.join("bcoot-refmac",
                                 molecule_name_stub(imol, 0) + '-chain-' + chain_id + '-with-H.pdb')
-    make_directory_maybe('coot-refmac')
+    make_directory_maybe('bcoot-refmac')
     write_chain_to_pdb_file(imol, chain_id, out_file_name)
     return add_hydrogens_using_refmac_inner(imol, in_file_name, out_file_name)
 
@@ -2747,33 +2747,33 @@ def print_molecule_names():
     map(lambda molecule_number: printf( "    %s    %s\n" %(molecule_number, molecule_name(molecule_number))),
         molecule_number_list())
 
-# save the dialog positions to the coot_dialog_positions.py file in ./coot-preferences
+# save the dialog positions to the saved_dialog_positions.py file in ~/.bcoot-preferences
 #
 def save_dialog_positions_to_init_file():
 
     import os
-    # return False on failure to find .coot.py (or .coot-preferences)
+    # return False on failure to find .bcoot.py (or .bcoot-preferences)
     def dump_positions_to_file(positions, preferences=False):
         home = 'HOME'
         port = False
         if (os.name == 'nt'):
-            home = 'COOT_HOME'
+            home = 'BCOOT_HOME'
         if preferences:
             init_dir  = os.path.join(os.getenv(home),
-                                     ".coot-preferences")
+                                     ".bcoot-preferences")
             init_file = os.path.join(init_dir,
                                      "saved_dialog_positions.py")
             if (not os.path.isdir(init_dir)):
                 return False
             port = open(init_file, 'w')
-            print("BL INFO:: writing dialog positions to .coot-preferences/saved_dialog_positions.py")
+            print("BL INFO:: writing dialog positions to .bcoot-preferences/saved_dialog_positions.py")
         else:
             init_file = os.path.join(os.getenv(home),
-                                     ".coot.py")
+                                     ".bcoot.py")
             if (not os.path.isfile(init_file)):
                 return False
             port = open(init_file, 'a')
-            print("BL INFO:: writing dialog positions to .coot.py")
+            print("BL INFO:: writing dialog positions to .bcoot.py")
             
         if port:
 
@@ -2796,11 +2796,13 @@ def save_dialog_positions_to_init_file():
     # set_graphics_window_position(0, 1)
     # They are not dialogs
 
-    state_file = "0-coot.state.py"
+    state_file = "0-bcoot.state.py"
+    if not os.path.isfile(state_file) and os.path.isfile("0-coot.state.py"):
+        state_file = "0-coot.state.py"
     if (not os.path.isfile(state_file)):
         print("Ooops %s does not exist (either guile enabled or problem writing the file" %state_file)
     else:
-        port = open("0-coot.state.py", 'r')
+        port = open(state_file, 'r')
         try:
             lines = port.readlines()
         except:
@@ -2830,7 +2832,7 @@ def save_string_to_file(string, filename, overwrite=False):
     
     #home = 'HOME'
     #if (os.name == 'nt'):
-    #    home = 'COOT_HOME'
+    #    home = 'BCOOT_HOME'
     init_file = filename
     if (os.path.isfile(init_file)):
         # init file exists
@@ -2860,7 +2862,7 @@ def remove_line_containing_from_file(remove_str_ls, filename):
 
     #home = 'HOME'
     #if (os.name == 'nt'):
-    #    home = 'COOT_HOME'
+    #    home = 'BCOOT_HOME'
     #init_file = os.path.join(os.getenv(home), ".coot.py")
     init_file = filename
     if (os.path.isfile(init_file)):
@@ -3066,7 +3068,7 @@ def prodrg_ify(imol, chain_id, res_no, ins_code):
     set_mol_active(new_mol, 0)
     set_mol_displayed(new_mol, 0)
 
-    prodrg_dir = "coot-ccp4"
+    prodrg_dir = "bcoot-ccp4"
     res_name = residue_name(imol, chain_id, res_no, ins_code)
 
     if res_name:
@@ -3281,10 +3283,10 @@ def run_download_binary_curl(revision, version_string,
     # use_tar, use 'tar' function or pythonic tarfile function
     #
     def install_coot_tar_file(tar_file_name, use_tar = False):
-        prefix_dir = os.getenv("COOT_PREFIX")
+        prefix_dir = os.getenv("BCOOT_PREFIX")
         prefix_dir = os.path.normpath(prefix_dir)  # FIXME do we need this?
         if not prefix_dir:
-            #print "OOps could not get COOT_PREFIX"
+            #print "OOps could not get BCOOT_PREFIX"
             return False
         if not directory_is_modifiable_qm(prefix_dir):
             #print "OOps directory %s is not modifiable" %prefix_dir
@@ -3349,10 +3351,10 @@ def run_download_binary_curl(revision, version_string,
     # main line
     #
     #print "::::: run_download_binary_curl.... with revision %s with version_string %s" #      %(revision, version_string)
-    prefix = os.getenv("COOT_PREFIX")
+    prefix = os.getenv("BCOOT_PREFIX")
     prefix = os.path.normpath(prefix)  # FIXME do we need this?
     if not prefix:  # do we need to check if prefix is string?
-        print("OOps! Can't find COOT_PREFIX")
+        print("OOps! Can't find BCOOT_PREFIX")
         return False
     else:
         pre_release_flag = "-pre" in coot_version()
@@ -3782,7 +3784,7 @@ def get_SMILES_for_comp_id_from_pdbe(comp_id):
 def get_pdbe_cif_for_comp_id(comp_id):
     """return False or a file_name"""
 
-    download_dir = get_directory("coot-download")
+    download_dir = get_directory("bcoot-download")
     cif_file_name = os.path.join(download_dir,
                                  "PDBe-" + comp_id + ".cif")
 
@@ -3896,7 +3898,7 @@ def file_to_preferences(filename):
 
     import shutil
 
-    coot_python_dir = os.getenv("COOT_PYTHON_DIR")
+    coot_python_dir = os.getenv("BCOOT_PYTHON_DIR")
     if not coot_python_dir:
         coot_python_dir = os.path.join(sys.prefix, 'lib', 'python2.7', 'site-packages', 'coot')
         if not os.path.isdir(coot_python_dir) and is_windows():
@@ -3907,7 +3909,7 @@ def file_to_preferences(filename):
             coot_python_dir = os.path.join(sys.prefix, 'lib', 'python2.7', 'site-packages', 'coot')
 
     if not os.path.isdir(coot_python_dir):
-        add_status_bar_text("Missing COOT_PYTHON_DIR")
+        add_status_bar_text("Missing BCOOT_PYTHON_DIR")
     else:
         ref_py = os.path.join(coot_python_dir, filename)
 
@@ -3917,7 +3919,7 @@ def file_to_preferences(filename):
             # happy path
             home = os.getenv("HOME")
             if is_windows():
-                home = os.getenv("COOT_HOME")
+                home = (os.getenv("BCOOT_HOME") or os.getenv("COOT_HOME"))
                 if not home:
                     # try HOME
                     home = os.getenv("HOME")
@@ -3925,7 +3927,7 @@ def file_to_preferences(filename):
                     # fallback
                     home = os.getenv("USERPROFILE")
             if isinstance(home, str):
-                pref_dir = os.path.join(home, ".coot-preferences")
+                pref_dir = os.path.join(home, ".bcoot-preferences")
                 if not os.path.isdir(pref_dir):
                     make_directory_maybe(pref_dir)
                 if not os.path.isdir(pref_dir):
@@ -4241,7 +4243,7 @@ def open_url(url):
 # to reload modules
 def reload_module(name):
         import os
-        path = os.getenv('COOT_PYTHON_DIR')
+        path = os.getenv('BCOOT_PYTHON_DIR')
         file = os.path.join(path, name)
         exec(open(file).read(), globals())
 

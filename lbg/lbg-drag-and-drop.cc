@@ -149,7 +149,7 @@ lbg_info_t::handle_lbg_drag_and_drop_single_item(const std::string &uri) {
 	       std::string uri_clean = uri;
 	       if (uri[l-1] == '\n') 
 		  uri_clean = uri.substr(0, l-1);
-	       int status = coot::util::create_directory("coot-download"); // like make_directory_maybe()
+	       int status = coot::util::create_directory("bcoot-download"); // like make_directory_maybe()
 	       if (status == 0) { // OK, we made it (or had it)
 		  std::string::size_type pos = uri_clean.find_last_of('/');
 		  if (pos != std::string::npos) {
@@ -213,7 +213,7 @@ lbg_info_t::get_chemspider_mol(const std::string &id_string) {
    int handled = FALSE;
    if (id_string.length() > 0) {
       std::string local_file = id_string + ".mol";
-      std::string file_name = coot::util::append_dir_file("coot-download", local_file);
+      std::string file_name = coot::util::append_dir_file("bcoot-download", local_file);
       std::string chemspider_mol_url = "http://www.chemspider.com/";
       chemspider_mol_url += "FilesHandler.ashx?type=str&striph=yes&id=";
       chemspider_mol_url += id_string;
@@ -244,7 +244,7 @@ lbg_info_t::get_pubchem_mol_generic(const std::string &id_string, const std::str
    int handled = FALSE;
    if (id_string.length() > 0) {
       std::string local_file = id_string + ".mol";
-      std::string file_name = coot::util::append_dir_file("coot-download", local_file);
+      std::string file_name = coot::util::append_dir_file("bcoot-download", local_file);
       std::string pc_mol_url = "http://pubchem.ncbi.nlm.nih.gov/summary/summary.cgi?";
       pc_mol_url += id_type;
       pc_mol_url += "=";
@@ -411,7 +411,7 @@ lbg_info_t::handle_lbg_drag_and_drop_drugbank(const std::string &uri_clean,
 	    drugbank_mol_url += local_file;
 	    
 	    std::string file_name =
-	       coot::util::append_dir_file("coot-download", local_file);
+	       coot::util::append_dir_file("bcoot-download", local_file);
 	    std::cout << "getting drugbank mol url :" << drugbank_mol_url << ":" << std::endl;
 	    get_url_func_ptr(drugbank_mol_url.c_str(), file_name.c_str());
 	    import_mol_from_file(file_name);
@@ -434,7 +434,7 @@ lbg_info_t::handle_lbg_drag_and_drop_mol_file(const std::string &uri_clean,
    std::string ext = coot::util::file_name_extension(uri_clean);
    if (ext == ".mol" || ext == ".sdf") {
       std::string file_name =
-	 coot::util::append_dir_file("coot-download", url_file_name_file);
+	 coot::util::append_dir_file("bcoot-download", url_file_name_file);
       get_url_func_ptr(uri_clean.c_str(), file_name.c_str());
       import_mol_from_file(file_name);
       handled = TRUE;

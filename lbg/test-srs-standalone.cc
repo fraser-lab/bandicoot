@@ -1,5 +1,6 @@
 
 #include <iostream>
+#include "utils/bcoot-env.hh"
 #include <vector>
 #include <cstdlib>
 #include <mmdb2/mmdb_manager.h>
@@ -35,7 +36,7 @@ get_graph_1() {
 
 #ifdef HAVE_CCP4SRS
    coot::protein_geometry *geom_p = new coot::protein_geometry;
-   const char *d1 = getenv(MONOMER_DIR_STR); // "COOT_CCP4SRS_DIR"
+   const char *d1 = bcoot_getenv(MONOMER_DIR_STR); // "BCOOT_CCP4SRS_DIR"
    std::string srs_dir = PKGDATADIR;
    if (d1)
       srs_dir = d1;
@@ -116,7 +117,7 @@ get_graph_2() {
 void
 init_ccp4srs(ccp4srs::Manager *ccp4srs) {
 
-   const char *d1 = getenv("COOT_CCP4SRS_DIR");
+   const char *d1 = bcoot_getenv("BCOOT_CCP4SRS_DIR");
    std::string srs_dir;
    if (d1)
       srs_dir = d1;

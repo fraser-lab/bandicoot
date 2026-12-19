@@ -21,7 +21,7 @@ Coot 0.9, whose Python layer is Python-2 flavoured throughout; the same pattern 
 `coot_utils.py:108, :483, :1581, :2035, :2306, :3165, :4485` and at a dozen sites in
 `coot_gui.py`.
 
-- **Related symptom, different cause:** a `~/.coot-preferences/*.py` copied from a
+- **Related symptom, different cause:** a `~/.bcoot-preferences/*.py` copied from a
   Coot 0.8-era setup may contain Scheme rather than Python. Bandicoot has no guile and
   execs every `.py` in that directory as Python 3, so it prints a `SyntaxError`
   traceback at startup. The traceback is caught and startup continues; deleting the
@@ -54,7 +54,7 @@ already guarded — the save warns and offers a rename rather than truncating si
 
 ### GitHub #28 — Side toolbar style is not preserved between sessions (GTK build)
 Every other preference persists in
-`~/.coot-preferences/coot_preferences.py`, but the model ("side") toolbar always comes back
+`~/.bcoot-preferences/bcoot_preferences.py`, but the model ("side") toolbar always comes back
 as **Icons and Text**, whatever was last chosen from the sidebar's settings popup.
 
 - **Root cause: the style state and the widget are wired in one direction only.**

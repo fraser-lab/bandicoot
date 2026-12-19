@@ -31,10 +31,10 @@ graphics_info_t::init() {
 
       use_harmonic_approximation_for_NBCs = false; // Hard-mode by default
 
-      geom_p->init_ccp4srs("srsdata"); // overridden by COOT_CCP4SRS_DIR and CCP4_LIB
+      geom_p->init_ccp4srs("srsdata"); // overridden by BCOOT_CCP4SRS_DIR and CCP4_LIB
 
       // rotamer probability tables — resolved via coot::package_data_dir()
-      // which prefers $COOT_DATA_DIR (set by the bcoot wrapper) and falls
+      // which prefers $BCOOT_DATA_DIR (set by the bcoot wrapper) and falls
       // back to the compile-time PKGDATADIR.
       std::string tables_dir = coot::package_data_dir() + "/rama-data";
       rot_prob_tables.set_tables_dir(tables_dir);

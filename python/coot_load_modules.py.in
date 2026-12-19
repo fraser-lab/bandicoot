@@ -8,7 +8,7 @@
 #     doesn't disable the rest
 #   - logs which files failed so we know what to port next
 #   - skips pygtk (Py2-only PyGTK; Py3 would need PyGObject)
-#   - reads COOT_PYTHON_DIR or falls back to @pkgpythondir@
+#   - reads BCOOT_PYTHON_DIR or falls back to @pkgpythondir@
 #
 # As we port more python/*.py files to Py3, they get picked up
 # automatically. Set BANDICOOT_PY_VERBOSE=1 to see per-file failures.
@@ -380,9 +380,9 @@ python_list += bandicoot_list
 if os.getenv('BANDICOOT_LOAD_GUI_MODULES'):
     python_list += post_list
 
-# Locate the .py files: prefer COOT_PYTHON_DIR (set by coot.in), fall
+# Locate the .py files: prefer BCOOT_PYTHON_DIR (set by bcoot.in), fall
 # back to the autoconf-substituted @pkgpythondir@.
-coot_python_dir = os.getenv('COOT_PYTHON_DIR')
+coot_python_dir = os.getenv('BCOOT_PYTHON_DIR')
 if coot_python_dir:
     search_load_path = coot_python_dir
 else:
@@ -426,7 +426,7 @@ if search_load_path:
     for coot_python_file in python_list:
         _load_file(coot_python_file)
 else:
-    print("BL WARNING:: no COOT_PYTHON_DIR or @pkgpythondir@ set; no modules loaded")
+    print("BL WARNING:: no BCOOT_PYTHON_DIR or @pkgpythondir@ set; no modules loaded")
 
 
 # BANDICOOT: route coot_gui.py's interesting_things_gui() to the native results
@@ -447,7 +447,7 @@ except NameError:
 # out of the box. Stock Coot ships template_key_bindings.py but only wires it
 # in when the user clicks a menu item; we evaluate it here as a standard module
 # instead. add_key_binding() self-guards on use_gui_qm (inert without graphics),
-# and a user's own copy in ~/.coot-preferences still loads afterwards and
+# and a user's own copy in ~/.bcoot-preferences still loads afterwards and
 # overrides these defaults. _load_file records the result in the summary below.
 # use_gui_qm is forced False in Bandicoot (no PyGTK), so gate on the graphics
 # interface state -- the real precondition for key bindings.

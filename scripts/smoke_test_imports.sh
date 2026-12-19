@@ -4,7 +4,7 @@
 #   smoke_test_imports.sh <INSTALL_DIR>
 #
 # Launches the SHIPPED interpreter (the embedded Python inside the Bandicoot
-# binary, driven headless via `coot --no-graphics --script`) and imports the
+# binary, driven headless via `bcoot --no-graphics --script`) and imports the
 # modules that a Coot session / bundled script actually relies on. Unlike the
 # static check_install.sh, this exercises real dlopen in the real launcher
 # environment, so it has no false positives -- if a module's dependency chain
@@ -43,7 +43,7 @@ if [ -z "$INSTALL_DIR" ] || [ ! -d "$INSTALL_DIR" ]; then
 fi
 INSTALL_DIR="$(cd "$INSTALL_DIR" && pwd)"
 
-COOT="$INSTALL_DIR/bin/coot"
+COOT="$INSTALL_DIR/bin/bcoot"
 # A Windows package has no launcher script: the program sets up its own
 # environment, and as a native program it needs Windows paths.
 native_path() { echo "$1"; }

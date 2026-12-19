@@ -210,7 +210,7 @@ int cootaneer_internal(int imol_map, int imol_model, const coot::atom_spec_t &at
 	 llkdfile += "/cootaneer-llk-2.40.dat";
 
 	 // was that over-ridden?
-	 const char *cp = getenv("COOT_PREFIX");
+	 const char *cp = getenv("BCOOT_PREFIX");
 	 if (cp) {
 	    llkdfile = cp;
 	    llkdfile += "/share/coot/cootaneer-llk-2.40.dat";

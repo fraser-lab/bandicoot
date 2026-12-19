@@ -25,12 +25,14 @@
 //
 
 #include <iostream>
+#include "bcoot-env.hh"
 #include <algorithm>
 
 #include <stdexcept> // for string_to_int.
 #include <sstream>   // ditto.
 #include <cstdio>    // 20090806 Justin Lecher says we need this on Gentoo
 #include <iomanip>
+#include <filesystem>
 
 #include <math.h>  // for fabs
 
@@ -892,7 +894,7 @@ coot::get_home_dir() {
    if (s) {
       return std::string(s);
    } else {
-      s = getenv("COOT_HOME");
+      s = bcoot_getenv("BCOOT_HOME");
       if (s)
          return std::string(s);
    }
@@ -900,7 +902,93 @@ coot::get_home_dir() {
 }
 
 
-// The user can set COOT_DATA_DIR (in fact this is the usual case
+// Bandicoot keeps its preferences in ~/.bcoot-preferences, apart from
+// ~/.coot-preferences, which Coot also reads and writes. When the new folder
+// does not exist yet, the files Bandicoot itself writes are copied over from
+// the old one; nothing else is, so scripts other programs put there do not
+// run inside Bandicoot. The copy is assembled in a temporary folder and
+// renamed into place, so an interrupted copy leaves no half-filled folder.
+std::string
+coot::bcoot_preferences_dir() {
+
+   namespace fs = std::filesystem;
+   std::string home = get_home_dir();
+   if (home.empty()) return "";
+   std::string dir = util::append_dir_dir(home, ".bcoot-preferences");
+
+   static bool checked = false;
+   if (checked) return dir;
+   checked = true;
+
+   std::error_code ec;
+   const fs::path new_dir(dir);
+   const fs::path old_dir = fs::path(home) / ".coot-preferences";
+   if (fs::exists(new_dir, ec) || ! fs::is_directory(old_dir, ec))
+      return dir;
+
+   auto bcoot_name = [] (const std::string &name) -> std::string {
+      if (name == "coot_preferences.py") return "bcoot_preferences.py";
+      if (name.rfind("bandicoot-", 0) == 0) return name;
+      if (name.rfind("xenops", 0) == 0) return name;
+      return "";
+   };
+
+   const fs::path tmp_dir = fs::path(home) / (".bcoot-preferences.tmp-" + std::to_string(getpid()));
+   fs::remove_all(tmp_dir, ec);
+   if (! fs::create_directory(tmp_dir, ec)) {
+      std::cout << "WARNING:: cannot create " << tmp_dir.string() << ": " << ec.message()
+                << "; preferences not copied from " << old_dir.string() << std::endl;
+      return dir;
+   }
+   unsigned int n_copied = 0;
+   bool ok = true;
+   for (const auto &entry : fs::directory_iterator(old_dir, ec)) {
+      std::error_code ec_f;
+      if (! entry.is_regular_file(ec_f)) continue;
+      std::string to = bcoot_name(entry.path().filename().string());
+      if (to.empty()) continue;
+      if (! fs::copy_file(entry.path(), tmp_dir / to, ec_f)) {
+         std::cout << "WARNING:: cannot copy " << entry.path().string() << ": "
+                   << ec_f.message() << std::endl;
+         ok = false;
+         break;
+      }
+      n_copied++;
+   }
+   if (ec) {
+      std::cout << "WARNING:: cannot read " << old_dir.string() << ": " << ec.message() << std::endl;
+      ok = false;
+   }
+   if (ok) {
+      fs::rename(tmp_dir, new_dir, ec);
+      if (ec) {
+         std::cout << "WARNING:: cannot create " << dir << ": " << ec.message() << std::endl;
+         ok = false;
+      }
+   }
+   if (ok) {
+      std::cout << "INFO:: copied " << n_copied << " Bandicoot preference files from "
+                << old_dir.string() << " to " << dir << std::endl;
+   } else {
+      fs::remove_all(tmp_dir, ec);
+      std::cout << "WARNING:: preferences not copied from " << old_dir.string() << std::endl;
+   }
+   return dir;
+}
+
+std::string
+coot::bcoot_or_coot_file(const std::string &dir, const std::string &bcoot_name,
+                         const std::string &coot_name) {
+
+   std::string b = dir.empty() ? bcoot_name : util::append_dir_file(dir, bcoot_name);
+   if (file_exists(b)) return b;
+   std::string c = dir.empty() ? coot_name : util::append_dir_file(dir, coot_name);
+   if (file_exists(c)) return c;
+   return b;
+}
+
+
+// The user can set BCOOT_DATA_DIR (in fact this is the usual case
 // when using binaries) and that should over-ride the built-in
 // PKGDATADIR.
 //
@@ -910,11 +998,11 @@ coot::package_data_dir() {
 
    std::string pkgdatadir = PKGDATADIR;
    // For binary installers, they use the environment variable:
-   char *env = getenv("COOT_DATA_DIR");
+   char *env = getenv("BCOOT_DATA_DIR");
    if (env) {
       pkgdatadir = std::string(env);
    } else {
-      char *env = getenv("COOT_PREFIX");
+      char *env = getenv("BCOOT_PREFIX");
       if (env)
          pkgdatadir = std::string(env) + std::string("/share/coot");
    }

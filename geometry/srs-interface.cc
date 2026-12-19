@@ -1,5 +1,6 @@
 
 #include <iostream>
+#include "utils/bcoot-env.hh"
 #include "srs-interface.hh"
 #include <stdlib.h>
 
@@ -10,7 +11,7 @@ std::string
 coot::get_srs_dir() {
 
    std::string dir;
-   const char *d1 = getenv(MONOMER_DIR_STR); // "COOT_CCP4SRS_DIR"
+   const char *d1 = bcoot_getenv(MONOMER_DIR_STR); // "BCOOT_CCP4SRS_DIR"
    const char *d2 = getenv("CCP4");
 
    if (d1) {

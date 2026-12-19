@@ -446,7 +446,7 @@ if [ -n "${_hits}" ]; then
 fi
 
 echo "==> check: required files present"
-for _f in libexec/Bandicoot bin/coot bin/bcoot setup.sh \
+for _f in libexec/Bandicoot bin/bcoot setup.sh \
           "lib/python${PYVER}/encodings/__init__.py" "lib/python${PYVER}/site-packages/coot" \
           lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-svg.so \
           libexec/gdk-pixbuf-query-loaders libexec/gtk-query-immodules-2.0 \

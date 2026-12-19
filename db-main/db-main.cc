@@ -274,7 +274,7 @@ coot::db_main::get_reference_pdb_list() const {
    //
    // 
    std::vector<std::string> pdb_list; 
-   std::string mapview_ref_structs("COOT_REF_STRUCTS"); 
+   std::string mapview_ref_structs("BCOOT_REF_STRUCTS"); 
    
    char *dir = getenv(mapview_ref_structs.c_str()); 
    std::string d(DATADIR); // prefix/share
@@ -293,7 +293,7 @@ coot::db_main::get_reference_pdb_list() const {
 
 
    if (!dir) {
-      std::cout << "ERROR! COOT_REF_STRUCTS is not defined.  \n"
+      std::cout << "ERROR! BCOOT_REF_STRUCTS is not defined.  \n"
 		<< "       Can't find " << ref_struct_dir << ".\n"
 		<< "       Cannot continue with mainchain building.\n";
    } else { 

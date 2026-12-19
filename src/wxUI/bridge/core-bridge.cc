@@ -712,9 +712,9 @@ bool bandicoot_wx_save_symmetry_coords(const coot::save_coords_options_t &opts,
 
 std::string bandicoot_core_save_state_name() {
    // until a state is saved under a name of the user's choosing, offer one
-   // that the state written on exit (0-coot.state.py) does not overwrite
+   // that the state written on exit (0-bcoot.state.py) does not overwrite
    std::string name = graphics_info_t::save_state_file_name;
-   if (name == "0-coot.state.py") name = "1-coot.state.py";
+   if (name == "0-bcoot.state.py") name = "1-bcoot.state.py";
    return name;
 }
 

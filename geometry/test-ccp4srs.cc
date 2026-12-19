@@ -21,6 +21,7 @@
 
 
 #include <sys/types.h> // for stating
+#include "utils/bcoot-env.hh"
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -36,7 +37,7 @@ list_monomers() {
 #ifdef HAVE_CCP4SRS   
    int RC = ccp4srs::CCP4SRS_FileNotFound; // initial status.
    std::string dir;
-   const char *d1 = getenv(MONOMER_DIR_STR); // "COOT_CCP4SRS_DIR"
+   const char *d1 = bcoot_getenv(MONOMER_DIR_STR); // "BCOOT_CCP4SRS_DIR"
    const char *d2 = getenv("CCP4");
   
    if (d1) {

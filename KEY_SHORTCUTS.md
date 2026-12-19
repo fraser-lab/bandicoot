@@ -5,7 +5,7 @@ window. `Ctrl` combinations are held together. Shifted letters (e.g. `Shift+R`)
 are shown as the capital letter.
 
 The model-building shortcuts are installed automatically on startup. To
-customise them, put your own copy at `~/.coot-preferences/template_key_bindings.py`;
+customise them, put your own copy at `~/.bcoot-preferences/template_key_bindings.py`;
 your edits override the built-in defaults.
 
 ## Navigation & view

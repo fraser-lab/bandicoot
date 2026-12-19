@@ -1291,7 +1291,7 @@ void apply_restraint_by_widget(GtkWidget *w) {
    if (re.is_valid()) {
       coot::dictionary_residue_restraints_t r = re.make_restraint();
       // do something with r.
-      std::string filename = "coot-tmp-restraints.cif";
+      std::string filename = "bcoot-tmp-restraints.cif";
       r.write_cif(filename);
       coot::protein_geometry *pg = g.Geom_p();
       std::string type = r.residue_info.comp_id;

@@ -78,7 +78,7 @@ bool python_true(const std::string &expression) {
 }
 
 // BANDICOOT: the models of a saved state go into a gzipped tarball beside the
-// state file, named after it: 0-coot.state.py -> 0-coot.state.tar.gz.
+// state file, named after it: 0-bcoot.state.py -> 0-bcoot.state.tar.gz.
 std::string state_tarball_name(const std::string &state_file) {
    std::error_code ec;
    std::filesystem::path p = std::filesystem::absolute(state_file, ec);
@@ -1070,7 +1070,7 @@ graphics_info_t::save_state() {
       // BL says:: grrr. This was a baddy using state_file_was_run_flag 
       // here. No idea what writing a state file has to do with running one.
       if (1) 
-	 r = save_state_file("0-coot.state.py", il);
+	 r = save_state_file("0-bcoot.state.py", il);
 #endif // USE_PYTHON
    }
    return r;
@@ -1346,7 +1346,7 @@ int
 graphics_info_t::save_history() const { 
 
    int istate = 0; 
-   std::string history_file_name("0-coot-history");
+   std::string history_file_name("0-bcoot-history");
    std::vector<std::vector<std::string> > raw_command_strings = history_list.history_list();
    std::vector<std::string> languaged_commands;
    if (python_history) { 

@@ -121,7 +121,7 @@ void curlew() {
 
    // install_button callback:  curlew_dialog_install_extensions()
    if (vbox) {
-      std::string download_dir = "coot-download";
+      std::string download_dir = "bcoot-download";
       download_dir = coot::get_directory(download_dir.c_str());
       std::string dl_fn = download_dir + "/info.json";
 

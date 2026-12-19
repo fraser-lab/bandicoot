@@ -25,6 +25,7 @@
 #ifdef USE_PYTHON
 #include "Python.h"  // before system includes to stop "POSIX_C_SOURCE" redefined problems
 #endif
+#include "utils/bcoot-env.hh"
 
 #include "compat/coot-sysdep.h"
 
@@ -600,9 +601,9 @@ graphics_info_t::redraw_molecules_with_residue(const std::string &res_name) {
 void
 graphics_info_t::import_all_refmac_cifs() {
 
-   char *env = getenv("COOT_REFMAC_LIB_DIR");
+   char *env = bcoot_getenv("BCOOT_REFMAC_LIB_DIR");
    if (! env) {
-      std::cout << "Can't import dictionary because COOT_REFMAC_LIB_DIR is not defined\n";
+      std::cout << "Can't import dictionary because BCOOT_REFMAC_LIB_DIR is not defined\n";
    } else {
 
       std::string coot_refmac_lib_dir(env);
@@ -7180,7 +7181,7 @@ graphics_info_t::quick_save() {
 
 #ifdef USE_PYTHON
    il = coot::PYTHON_SCRIPT;
-   save_state_file("0-coot.state.py", il);
+   save_state_file("0-bcoot.state.py", il);
 #endif
 
 }

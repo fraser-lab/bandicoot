@@ -8,23 +8,23 @@
 current_exe_dir=$(dirname $0)
 
 if [ $current_exe_dir = . ] ; then 
-  COOT_PREFIX=$(dirname $PWD)
+  BCOOT_PREFIX=$(dirname $PWD)
 else 
-  COOT_PREFIX=$(dirname "$current_exe_dir")
+  BCOOT_PREFIX=$(dirname "$current_exe_dir")
 fi
 
-# echo COOT_PREFIX is $COOT_PREFIX
+# echo BCOOT_PREFIX is $BCOOT_PREFIX
 
-SYMINFO=$COOT_PREFIX/share/coot/syminfo.lib
-COOT_DATA_DIR=$COOT_PREFIX/share/coot
+SYMINFO=$BCOOT_PREFIX/share/coot/syminfo.lib
+BCOOT_DATA_DIR=$BCOOT_PREFIX/share/coot
 
 systype=$(uname)
 
 if [ $systype = Linux ] ; then 
    if [ -z "$LD_LIBRARY_PATH" ] ;  then
-	LD_LIBRARY_PATH=$COOT_PREFIX/lib
+	LD_LIBRARY_PATH=$BCOOT_PREFIX/lib
    else 
-	LD_LIBRARY_PATH=$COOT_PREFIX/lib:${LD_LIBRARY_PATH}
+	LD_LIBRARY_PATH=$BCOOT_PREFIX/lib:${LD_LIBRARY_PATH}
    fi
 fi
 
@@ -35,9 +35,9 @@ fi
 #
 if [ $systype = Darwin ] ; then 
    if [ -z "$DYLD_LIBRARY_PATH" ] ;  then
-	DYLD_LIBRARY_PATH=$COOT_PREFIX/lib
+	DYLD_LIBRARY_PATH=$BCOOT_PREFIX/lib
    else 
-	DYLD_LIBRARY_PATH=$COOT_PREFIX/lib:${DYLD_LIBRARY_PATH}
+	DYLD_LIBRARY_PATH=$BCOOT_PREFIX/lib:${DYLD_LIBRARY_PATH}
    fi
 fi
 
@@ -45,6 +45,6 @@ export SYMINFO
 export DYLD_LIBRARY_PATH
 export LD_LIBRARY_PATH
 
-$COOT_PREFIX/libexec/mini-rsr-bin $*
+$BCOOT_PREFIX/libexec/mini-rsr-bin $*
 
 

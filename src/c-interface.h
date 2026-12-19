@@ -91,8 +91,8 @@ p  So we need to have this function external for c++ linking.
 BEGIN_C_DECLS
 
 
-#define COOT_SCHEME_DIR "COOT_SCHEME_DIR"
-#define COOT_PYTHON_DIR "COOT_PYTHON_DIR"
+#define BCOOT_SCHEME_DIR "BCOOT_SCHEME_DIR"
+#define BCOOT_PYTHON_DIR "BCOOT_PYTHON_DIR"
 
 /*  ------------------------------------------------------------------------ */
 /*                         Startup Functions:                                */
@@ -4125,7 +4125,7 @@ PyObject *non_standard_residue_names_py(int imol);
 #endif /* USE_PYTHON */
 #endif /* c++ */
 
-/* Use the environment variable COOT_REFMAC_LIB_DIR to find cif files
+/* Use the environment variable BCOOT_REFMAC_LIB_DIR to find cif files
    in subdirectories and import them all. */
 void import_all_refmac_cifs();
 

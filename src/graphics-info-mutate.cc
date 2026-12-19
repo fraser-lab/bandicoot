@@ -316,7 +316,7 @@ graphics_info_t::do_mutation_auto_fit(const std::string &residue_type,
 void
 graphics_info_t::read_standard_residues() {
 
-   std::string standard_env_dir = "COOT_STANDARD_RESIDUES";
+   std::string standard_env_dir = "BCOOT_STANDARD_RESIDUES";
    
    const char *filename = getenv(standard_env_dir.c_str());
    if (! filename) {

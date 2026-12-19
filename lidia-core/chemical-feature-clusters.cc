@@ -25,6 +25,7 @@
 #ifdef MAKE_ENHANCED_LIGAND_TOOLS
 
 #include <iostream>
+#include "utils/bcoot-env.hh"
 #include <fstream>
 #include <cstring>
 
@@ -155,7 +156,7 @@ chemical_features::get_feature_factory() {
       coot::util::append_dir_file(dir, features_file_name);
 
    // override that with an environment variable
-   const char *e = getenv("COOT_CHEMICAL_FEATURES_DEF");
+   const char *e = bcoot_getenv("BCOOT_CHEMICAL_FEATURES_DEF");
    if (e) full_name = e;
    
    if (coot::file_exists(full_name)) {

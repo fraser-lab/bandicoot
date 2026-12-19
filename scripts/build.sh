@@ -53,7 +53,7 @@ PREFIX="${PREFIX:-$HOME/sw/bandicoot-install}"
 # (-DPKGDATADIR / -DPKGPYTHONDIR etc.). Kept GENERIC so shipped binaries never
 # embed the builder's home ($HOME/sw/...). Files still install under $PREFIX
 # (via `make install prefix=$PREFIX` below); the app is relocatable at runtime
-# (the wrapper exports COOT_DATA_DIR / COOT_PYTHON_DIR from the real extract
+# (the wrapper exports BCOOT_DATA_DIR / BCOOT_PYTHON_DIR from the real extract
 # location), so this compiled value is only an unused fallback.
 BANDICOOT_COMPILE_PREFIX="${BANDICOOT_COMPILE_PREFIX:-/opt/bandicoot}"
 CONDA_PREFIX="${CONDA_PREFIX:-/opt/miniconda3}"
@@ -696,7 +696,7 @@ fi
 
 # Same for the GTK2 immodules cache. Without a cache file GTK falls back to
 # scanning its COMPILED-IN module directory, which is Homebrew's -- the exact
-# path that pulls a second copy of gtk/gdk/gio into the process. coot.in exports
+# path that pulls a second copy of gtk/gdk/gio into the process. bcoot.in exports
 # GTK_IM_MODULE_FILE at this file, so it must exist and list only bundled paths.
 IM_MODULES_DIR="${PREFIX}/lib/gtk-2.0/2.10.0/immodules"
 IM_QUERY="${PREFIX}/libexec/gtk-query-immodules-2.0"
@@ -712,11 +712,6 @@ if [ -x "${IM_QUERY}" ] && [ -d "${IM_MODULES_DIR}" ]; then
         echo "    !! gtk.immodules seed failed; setup.sh will generate it on install"
     fi
 fi
-
-# Add the bcoot symlink (the wrapper computes its prefix from $0's
-# location, so a symlink in the same bin dir works).
-ln -sf coot "${PREFIX}/bin/bcoot"
-echo "==> created ${PREFIX}/bin/bcoot"
 
 # The pyrogen command is no longer installed; remove one left by an older build.
 rm -f "${PREFIX}/bin/pyrogen"

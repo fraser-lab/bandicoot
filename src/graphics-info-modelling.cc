@@ -24,6 +24,7 @@
 #ifdef USE_PYTHON
 #include "Python.h"  // before system includes to stop "POSIX_C_SOURCE" redefined problems
 #endif
+#include "utils/bcoot-env.hh"
 
 #include "compat/coot-sysdep.h"
 #include "bandicoot-pixel-scale.hh"
@@ -929,7 +930,7 @@ graphics_info_t::update_moving_atoms_representation() {
       graphics_info_t g;
       g.make_moving_atoms_graphics_object(imol_moving_atoms, *moving_atoms_asc);
 
-      g.debug_refinement(); // checks COOT_DEBUG_REFINEMENT
+      g.debug_refinement(); // checks BCOOT_DEBUG_REFINEMENT
 
       // Dots on then off but dots remain? Just undisplay them in the Generic Object manager
       if (do_coot_probe_dots_during_refine_flag) {
@@ -969,7 +970,7 @@ graphics_info_t::debug_refinement() {
    //
 
    bool do_tabulate_geometric_distortions_flag = false;
-   char *env = getenv("COOT_DEBUG_REFINEMENT");
+   char *env = bcoot_getenv("BCOOT_DEBUG_REFINEMENT");
    if (env) {
       if (last_restraints) {
          do_tabulate_geometric_distortions_flag = true;

@@ -19,11 +19,11 @@ Any one of these:
 |-----|------------|
 | For one session | Launch from a terminal: `BANDICOOT_RECORD=1 bcoot` |
 | From inside Bandicoot | In the scripting console: `start_session_recording()` |
-| Always on | Create `~/.coot-preferences/record_sessions.py` containing the single line `start_session_recording()` |
+| Always on | Create `~/.bcoot-preferences/record_sessions.py` containing the single line `start_session_recording()` |
 
 Logs are written to a `bandicoot-sessions/` subfolder of the directory
-Bandicoot was launched from, alongside the `0-coot*` files and `coot-backup/`
-that Coot already leaves there. The console prints the full path when recording
+Bandicoot was launched from, alongside the `0-bcoot*` files and `bcoot-backup/`
+that Bandicoot already leaves there. The console prints the full path when recording
 starts, for example
 `INFO:: session recording -> <working directory>/bandicoot-sessions/bandicoot-session-20260903-121500-4242.jsonl`.
 Set `BANDICOOT_SESSION_DIR` to write somewhere else.
@@ -97,8 +97,8 @@ Four sources, merged by timestamp into one file.
 
 **Coot's command echo.** Every GUI action that goes through a scripting-API
 function is printed to the terminal by Coot itself (`add_to_history` in
-`src/c-interface-info.cc`; these are the same lines Coot writes to
-`0-coot-history.py` when it exits). The recorder points the process's stdout
+`src/c-interface-info.cc`; these are the same lines Bandicoot writes to
+`0-bcoot-history.py`, and stock Coot to `0-coot-history.py`, when it exits). The recorder points the process's stdout
 at a child `tee` process, which forwards every byte to the terminal unchanged
 and appends a copy to `<session>.stdout.log` next to the JSON file. The
 recorder reads that copy and logs the echoed lines as `command` events.
@@ -121,8 +121,8 @@ The full terminal output of the session is therefore also kept.
   which is how the model-building key bindings in `KEY_SHORTCUTS.md` work.
 
 **Model snapshots.** Coot writes a backup file before every model edit
-(`make_backup` in `src/molecule-class-info.cc`, into `coot-backup/` or
-`$COOT_BACKUP_DIR`). A new backup file, a manipulation hook, or a periodic
+(`make_backup` in `src/molecule-class-info.cc`, into `bcoot-backup/` or
+`$BCOOT_BACKUP_DIR`). A new backup file, a manipulation hook, or a periodic
 timer (every 60 s, longer for very large models) makes the recorder take a
 snapshot (one call, `molecule_to_pdb_string`, parsed in Python), compare it
 with the previous one residue by residue, and write an `edit` event. Edit
@@ -250,7 +250,7 @@ Residue specs are written `chain/resno[ins] NAME`, for example `A/45 SER`.
   `molecule_to_pdb_string`, `zoom_factor`), and reads the view centre through
   `bandicoot_rotation_centre_py`, which exists so that polling the view does
   not echo. `molecule_name` is still echoed, once per molecule slot; it is
-  filtered out of the `command` stream but does appear in `0-coot-history.py`.
+  filtered out of the `command` stream but does appear in `0-bcoot-history.py`.
 - Snapshots are taken in PDB format, so what a PDB file cannot express is not
   visible to the diff. In particular a five-character CCD ligand code is
   truncated to three characters in the snapshot, and therefore in `edit`

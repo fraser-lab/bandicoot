@@ -31,7 +31,7 @@ def settingsFilename():
         None
     EXCEPTIONS:
         RCraneSettingsError - if the appropriate filename cannot be determined
-                              or if the .coot-preferences directory does not exist and cannot be created
+                              or if the .bcoot-preferences directory does not exist and cannot be created
     """
     
     #cache the filename results, since it can take a fair number of hard drive accesses to determine it
@@ -51,15 +51,15 @@ def settingsFilename():
     except KeyError:
         pass
     
-    #if we can find HOME, look for COOT_HOME (which is used in WinCoot)
+    #if we can find HOME, look for BCOOT_HOME, then COOT_HOME (which is used in WinCoot)
     if homedir == None:
         try:
-            homedir = os.environ["COOT_HOME"]
+            homedir = os.environ.get("BCOOT_HOME") or os.environ["COOT_HOME"]
         except KeyError:
             pass
     
     if homedir == None:
-        #if we can't find HOME or COOT_HOME, then the user is probably running this from the command line in Windows
+        #if we can't find HOME or BCOOT_HOME, then the user is probably running this from the command line in Windows
         #in a last ditch effort, look for the WinCoot binary
         
         if os.path.getsize("C:\WinCoot\bin\coot") and os.path.getsize("C:\WinCoot\bin\coot-real.exe"):
@@ -77,12 +77,12 @@ def settingsFilename():
     if homedir == None:
         #if we still haven't found the appropriate directory, give up
         #this probably means we're running in Windows from the command line and WinCoot is installed in a non-standard directory
-        raise RCraneSettingsError("Can't determine home directory ($HOME or %COOT_HOME%).")
+        raise RCraneSettingsError("Can't determine home directory ($HOME or %BCOOT_HOME%).")
         return
     
     
-    #make sure the .coot-preferences directory exists, and try to create it if it doesn't
-    preferencesDir = os.path.join(homedir, ".coot-preferences")
+    #make sure the .bcoot-preferences directory exists, and try to create it if it doesn't
+    preferencesDir = os.path.join(homedir, ".bcoot-preferences")
     
     if os.path.exists(preferencesDir):
         if not os.path.isdir(preferencesDir):
@@ -94,7 +94,7 @@ def settingsFilename():
             raise RCraneSettingsError("Could not create Coot preferences directory: " + preferencesDir + "\nError: " + str(error))
     
     #now that we've figured out the filename, cache it
-    filename = os.path.join(homedir, ".coot-preferences", "rcrane.py")
+    filename = os.path.join(homedir, ".bcoot-preferences", "rcrane.py")
     __filename = filename
     
     #return the name of the file to create

@@ -283,7 +283,7 @@ mkdir -p "${PREFIX}" || { echo "!! cannot create ${PREFIX}" >&2; exit 1; }
 # The install replaces the folder's contents, which also clears out files an
 # earlier build left that this one no longer installs.
 if [ -n "$(ls -A "${PREFIX}" 2>/dev/null)" ] && [ ! -e "${PREFIX}/libexec/Bandicoot.exe" ] && \
-   [ ! -e "${PREFIX}/bin/coot" ]; then
+   [ ! -e "${PREFIX}/bin/bcoot" ] && [ ! -e "${PREFIX}/bin/coot" ]; then
     echo "!! build-windows.sh: ${PREFIX} is not empty and is not a Bandicoot install;" >&2
     echo "   the install replaces its contents, so it will not touch it" >&2
     exit 1
@@ -300,7 +300,7 @@ find "${_stage}${CONFIG_PREFIX}" -mindepth 1 -maxdepth 1 -exec mv -f {} "${PREFI
 rm -rf "${_stage}"
 trap - EXIT
 
-# The launcher (bin/coot) runs libexec/Bandicoot, as on the other platforms.
+# The launcher (bin/bcoot) runs libexec/Bandicoot, as on the other platforms.
 if [ -f "${PREFIX}/libexec/coot-bin.exe" ]; then
     mv -f "${PREFIX}/libexec/coot-bin.exe" "${PREFIX}/libexec/Bandicoot.exe"
 fi
@@ -308,7 +308,6 @@ if [ ! -f "${PREFIX}/libexec/Bandicoot.exe" ]; then
     echo "!! build-windows.sh: ${PREFIX}/libexec/Bandicoot.exe was not installed" >&2
     exit 1
 fi
-cp -f "${PREFIX}/bin/coot" "${PREFIX}/bin/bcoot"
 # The pyrogen command is no longer installed; remove one left by an older build.
 rm -f "${PREFIX}/bin/pyrogen" "${PREFIX}/bin/pyrogen.bat"
 

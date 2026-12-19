@@ -19,6 +19,7 @@
  */
 
 #include <goocanvas.h>
+#include "utils/bcoot-env.hh"
 
 #include <iostream>
 
@@ -137,7 +138,7 @@ int test_ccp4srs_graph_search() {
    unsigned int n_atoms = 12;
 
    coot::protein_geometry *geom_p = new coot::protein_geometry;
-   const char *d1 = getenv(MONOMER_DIR_STR); // "COOT_CCP4SRS_DIR"
+   const char *d1 = bcoot_getenv(MONOMER_DIR_STR); // "BCOOT_CCP4SRS_DIR"
    std::string srs_dir = PKGDATADIR;
    if (d1)
       srs_dir = d1;

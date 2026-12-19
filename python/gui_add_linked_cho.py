@@ -554,7 +554,7 @@ class glyco_validate:
         imol_map = imol_refinement_map()
 
         if len(glyco_tree_residues) > 0:
-            d = get_directory("coot-ccp4")
+            d = get_directory("bcoot-ccp4")
             spid = str(os.getpid())
             fn_pdb = "coot-privateer-" + spid + ".pdb"
             fn_log = "coot-privateer-" + spid + ".log"

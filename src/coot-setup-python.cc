@@ -107,11 +107,11 @@ void setup_python(int argc, char **argv) {
      short int use_graphics_flag = use_graphics_interface_state();
 
      // First load coot.py, then load the standard startup files, 
-     // then load 0-coot.state.py
+     // then load 0-bcoot.state.py
 
      std::string pydirectory = PKGPYTHONDIR; /* prefix/lib/python2.7/site-packages/coot */
      
-     char *pydirectory_over = getenv("COOT_PYTHON_DIR");
+     char *pydirectory_over = getenv("BCOOT_PYTHON_DIR");
      if (pydirectory_over)
 	pydirectory = pydirectory_over;
 
@@ -168,7 +168,7 @@ void setup_python(int argc, char **argv) {
      handle_command_line_data(cld);
 
      // BL says::should this still be here?
-     run_state_file_maybe(); // run local 0-coot.state.py?
+     run_state_file_maybe(); // run local 0-bcoot.state.py?
 
      // run_update_self_maybe(); nope.  Not yet.
      
@@ -194,10 +194,10 @@ void try_load_dot_coot_py_and_python_scripts(const std::string &home_directory) 
 
       short int use_graphics_flag = use_graphics_interface_state();
 
-      // load preferences file .coot_preferences.py
-      std::string preferences_dir = graphics_info_t::add_dir_file(home_directory, ".coot-preferences");
+      // load the preferences directory's .py files
+      std::string preferences_dir = coot::bcoot_preferences_dir();
       struct stat buff;
-      int preferences_dir_status = stat(preferences_dir.c_str(), &buff);
+      int preferences_dir_status = preferences_dir.empty() ? -1 : stat(preferences_dir.c_str(), &buff);
 
       if (preferences_dir_status != 0) {
          std::cout << "INFO:: preferences directory " << preferences_dir
@@ -206,53 +206,46 @@ void try_load_dot_coot_py_and_python_scripts(const std::string &home_directory) 
 	 // load all .py files
 	 glob_t myglob;
 	 int flags = 0;
-	 //std::string glob_patt = "/*.py";
 	 std::string glob_file = preferences_dir;
 	 glob_file += "/*.py";
 	 glob(glob_file.c_str(), flags, 0, &myglob);
-	 // dont load the coot_toolbuttons.py if no graphics
+	 // dont load the toolbar buttons if no graphics
 	 // same for key_bindings (and potentially others)
 	 std::set<std::string> exclude_py_files;
          if (! use_graphics_flag) {
-            exclude_py_files.insert("coot_toolbuttons.py");
+            exclude_py_files.insert("bcoot_toolbuttons.py");
             exclude_py_files.insert("template_key_bindings.py");
          }
 
-         // make this split so that we can run curlew scripts after, and xenops scripts after that.
+         // Split so that the preferences file runs after the other scripts,
+         // curlew scripts after that, and xenops scripts last. The glob
+         // gives full paths; the tests are on the file name.
          //
          std::vector<std::string> basic_scripts;
          std::vector<std::string> xenops_scripts;
          std::vector<std::string> curlew_scripts;
-         std::string coot_preferences_py_script;
+         std::string preferences_py_script;
 
          for (char **p = myglob.gl_pathv, count = myglob.gl_pathc; count; p++, count--) {
             std::string preferences_script(*p);
-            if (exclude_py_files.find(preferences_script) == exclude_py_files.end()) {
-               bool done = false;
-               if (preferences_script.length() > 6) {
-                  if (preferences_script.substr(0,6) == "xenops") {
-                     done = true;
-                     xenops_scripts.push_back(preferences_script);
-                  }
-               }
-               if (preferences_script.length() > 6) {
-                  if (preferences_script.substr(0,6) == "curlew") {
-                     done = true;
-                     curlew_scripts.push_back(preferences_script);
-                  }
-               }
-               if (! done)
-                  basic_scripts.push_back(preferences_script);
-               if (preferences_script == "coot_preferences.py")
-                  coot_preferences_py_script = preferences_script;
-            }
+            std::string file_name = coot::util::file_name_non_directory(preferences_script);
+            if (exclude_py_files.find(file_name) != exclude_py_files.end())
+               continue;
+            if (file_name == "bcoot_preferences.py")
+               preferences_py_script = preferences_script;
+            else if (file_name.rfind("xenops", 0) == 0)
+               xenops_scripts.push_back(preferences_script);
+            else if (file_name.rfind("curlew", 0) == 0)
+               curlew_scripts.push_back(preferences_script);
+            else
+               basic_scripts.push_back(preferences_script);
          }
          globfree(&myglob);
 
          for(const auto &script_fn : basic_scripts)
             run_python_script(script_fn.c_str()); // bleugh
-         if (! coot_preferences_py_script.empty())
-            run_python_script(coot_preferences_py_script.c_str());
+         if (! preferences_py_script.empty())
+            run_python_script(preferences_py_script.c_str());
          for(const auto &script_fn : curlew_scripts)
             run_python_script(script_fn.c_str());
          for(const auto &script_fn : xenops_scripts)
@@ -262,13 +255,12 @@ void try_load_dot_coot_py_and_python_scripts(const std::string &home_directory) 
       // update the preferences
       make_preferences_internal();
 
-      // load personal coot file .coot.py
-      std::string filename = ".coot.py";
+      // load the personal file ~/.bcoot.py (or Coot's ~/.coot.py)
       if (! home_directory.empty()) {
-	 std::string coot_py_file_name = graphics_info_t::add_dir_file(home_directory, filename);
-	 if (coot::file_exists(coot_py_file_name)) {
-	    std::cout << "Loading ~/.coot.py..." << std::endl;
-	    run_python_script(coot_py_file_name.c_str());
+	 std::string py_file_name = coot::bcoot_or_coot_file(home_directory, ".bcoot.py", ".coot.py");
+	 if (coot::file_exists(py_file_name)) {
+	    std::cout << "Loading " << py_file_name << "..." << std::endl;
+	    run_python_script(py_file_name.c_str());
 	 }
       }
    }

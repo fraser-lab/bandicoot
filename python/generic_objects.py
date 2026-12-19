@@ -589,7 +589,7 @@ def set_reduce_het_dict():
       else:
         # before we give up check in share/coot
         # this is where the windows installer shall put it
-        prefix_dir = os.getenv("COOT_PREFIX")
+        prefix_dir = os.getenv("BCOOT_PREFIX")
         if not prefix_dir:
           pkg_data_dir = pkgdatadir()
         else:

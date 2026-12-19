@@ -1,0 +1,399 @@
+#!/bin/bash
+# -*-shell-script-*-
+# coot wrapper script 
+# Copyright 2004, 2005, 2006, 2007 University of York
+
+# 20091210 /bin/sh changed to /bin/bash, because /bin/sh is dash on ubuntu and 
+# it doesn't do functions.  Pathetic. 
+
+# Magic (eh?).  Stops bash doing the word spliting expansion on the
+# command line arguments.
+#
+# Note: setting IFS in a dash script causes problems (it splits on ts
+# and ns! (disaster)).
+#
+# now that we use "$@", we don't need this, I think
+# if [ -n "$BASH" ] ; then
+#    IFS=$'\t\n'
+# fi
+
+
+function check_for_no_graphics {
+
+    r=0
+    for arg in "$@"
+    do
+      echo $arg
+      if [ "$arg" == --no-graphics ] ; then
+         r=1
+         break
+      fi
+    done
+    return $r
+}
+
+
+# Resolve symlinks portably so invocation via PATH (or a ~/bin shim)
+# still finds the real install root. macOS `readlink` doesn't reliably
+# support `-f` across versions, so walk the chain manually.
+unlinked_exe="$0"
+while [ -L "$unlinked_exe" ]; do
+    link_target="$(readlink "$unlinked_exe")"
+    case "$link_target" in
+        /*) unlinked_exe="$link_target" ;;
+        *)  unlinked_exe="$(dirname "$unlinked_exe")/$link_target" ;;
+    esac
+done
+unlinked_exe_dir="$(cd "$(dirname "$unlinked_exe")" 2>/dev/null && pwd)"
+COOT_PREFIX="$(dirname "$unlinked_exe_dir")"
+systype=$(uname)
+# echo COOT_PREFIX is $COOT_PREFIX
+
+
+# Bandicoot is macOS-only: the executable is installed as "Bandicoot" (renamed
+# from the upstream "coot-bin" by scripts/build.sh) so macOS derives the app
+# menu name and Dock identity from it. See scripts/build.sh + setup-install.sh.
+# (Upstream's Windows/Python-2 branch -- coot-bin with PYTHONHOME=$COOT_PREFIX/
+# python27 -- was removed: there is no Windows build and no Python 2.)
+coot_bin=$COOT_PREFIX/libexec/Bandicoot
+PYTHONHOME=$COOT_PREFIX
+
+
+# unlimit coredumpsize:
+# ulimit -c unlimited
+
+
+# ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+# If the COOT_PREFIX is correct, then these should not need modification
+# i.e.  nothing below here need be changed.
+# ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+# 
+prefix=$COOT_PREFIX
+PATH=$COOT_PREFIX/bin:$PATH
+
+SYMINFO=$COOT_PREFIX/share/coot/syminfo.lib
+COOT_SCHEME_DIR=$COOT_PREFIX/share/coot/scheme
+# The monomer (restraints) dictionary. Bandicoot bundles a SMALL library -- 115
+# entries, the standard residues plus a handful of common ligands -- so that the
+# tarball works with no CCP4 installed. A full CCP4 monomer library has ~35,600
+# entries, i.e. acedrg-derived restraints for essentially every PDB chemical
+# component, and if the user has one it should win.
+#
+# WARNING: THIS USED TO OVERWRITE COOT_REFMAC_LIB_DIR UNCONDITIONALLY whenever
+# CLIBD_MON happened to be unset. Coot documents COOT_REFMAC_LIB_DIR as the
+# HIGHEST-priority override, so a user pointing Bandicoot at their own library
+# with it was silently ignored and got the 115-entry bundle instead. Measured
+# 2026-08-19. Both variables are now respected if either is already set, and
+# the tests are quoted (an unquoted [ -z $X ] breaks on a path with spaces).
+if [ -z "$CLIBD_MON" ] && [ -z "$COOT_REFMAC_LIB_DIR" ] ; then
+ # echo debug:: no dictionary override set, using the bundled library
+ COOT_REFMAC_LIB_DIR=$COOT_PREFIX/share/coot/lib
+ export COOT_REFMAC_LIB_DIR
+fi
+COOT_STANDARD_RESIDUES=$COOT_PREFIX/share/coot/standard-residues.pdb
+COOT_PIXMAPS_DIR=$COOT_PREFIX/share/coot/pixmaps
+COOT_DATA_DIR=$COOT_PREFIX/share/coot
+COOT_RESOURCES_FILE=$COOT_PREFIX/share/coot/cootrc
+COOT_REF_STRUCTS=$COOT_PREFIX/share/coot/reference-structures
+# reduce's heteroatom dictionary, picked up by `reduce -build` for HETs.
+# Used by Bandicoot's Local Probe Dots (forks reduce + probe).
+REDUCE_HET_DICT=$COOT_PREFIX/share/coot/reduce_wwPDB_het_dict.txt
+ 
+# COOT_PYTHON_DIR points at the directory holding coot_load_modules.py and the
+# rest of the Python module tree. Bandicoot ships Python 3 only; discover the
+# actual python<MAJOR.MINOR> dir under lib/ so this survives Python upgrades
+# without re-edits.
+_bcoot_pyver_dir=""
+for _d in "$COOT_PREFIX"/lib/python3.*/site-packages/coot; do
+   [ -d "$_d" ] && _bcoot_pyver_dir="$_d" && break
+done
+COOT_PYTHON_DIR="$_bcoot_pyver_dir"
+unset _bcoot_pyver_dir _d
+
+# Added 20090429 - take this out when trying internationalization.
+LANG=C
+LC_ALL=C
+LC_NUMERIC=C
+export LANG
+export LC_ALL
+export LC_NUMERIC
+
+
+
+# Reluctantly, I kludge in 1.8 to the GUILE_LOAD_PATH because I don't
+# know why it is failing to be set correctly from Coot's configure in
+# Kevin's Ubuntu.  Needless to say, it works fine on my Ubuntu
+# (Gutsy).  Must fix later.
+#
+GUILE_LOAD_PATH=\
+$COOT_PREFIX/share/guile/1.8:$COOT_PREFIX/share/guile/:$COOT_PREFIX/share/guile:$COOT_PREFIX/share/guile/gtk-1.2:$COOT_PREFIX/share/guile/gui:$COOT_PREFIX/share/guile/www:$COOT_PREFIX/share/guile/site
+GUILE_WARN_DEPRECATED=no
+export GUILE_WARN_DEPRECATED
+
+if [ -n "$LOCAL_GUILE_LOAD_PATH_EXTRAS" ] ; then 
+    GUILE_LOAD_PATH=${LOCAL_GUILE_LOAD_PATH_EXTRAS}:$GUILE_LOAD_PATH
+fi
+
+# echo GUILE_LOAD_PATH is now $GUILE_LOAD_PATH
+GUILE_BIN=guile
+if [ -e $COOT_PREFIX/bin/guile ] ; then
+    GUILE_BIN=$COOT_PREFIX/bin/guile
+fi
+if [ -e $COOT_PREFIX/libexec/guile ] ; then
+    GUILE_BIN=$COOT_PREFIX/libexec/guile
+fi
+
+if [ $systype = Linux ] ; then
+   if [ -d "$COOT_PREFIX/lib/gdk-pixbuf-2.0" ] ; then
+      # A release tarball (scripts/release-linux.sh): every binary finds the
+      # bundled libraries through its own search path, so LD_LIBRARY_PATH is
+      # left as it was for the programs Bandicoot starts. GTK, gdk-pixbuf and
+      # GIO are pointed at the bundled modules: the system's are built for its
+      # own, newer GTK and GLib. The caches are written by setup.sh.
+      GDK_PIXBUF_MODULEDIR=$COOT_PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders
+      GDK_PIXBUF_MODULE_FILE=$COOT_PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache
+      GTK_PATH=$COOT_PREFIX/lib/gtk-2.0
+      GTK_IM_MODULE_FILE=$COOT_PREFIX/lib/gtk-2.0/2.10.0/gtk.immodules
+      GTK_EXE_PREFIX=$COOT_PREFIX
+      GTK_DATA_PREFIX=$COOT_PREFIX
+      GIO_MODULE_DIR=$COOT_PREFIX/lib/gio/modules
+      export GDK_PIXBUF_MODULEDIR GDK_PIXBUF_MODULE_FILE GTK_PATH \
+             GTK_IM_MODULE_FILE GTK_EXE_PREFIX GTK_DATA_PREFIX GIO_MODULE_DIR
+      # The C++ runtime is the system's, unless it is older than the one the
+      # tarball was built with: then the bundled copy in compat-cxx/ is used.
+      _cxx_need=$(cat "$COOT_PREFIX/lib/compat-cxx/required-glibcxx" 2>/dev/null)
+      if [ -n "$_cxx_need" ] ; then
+         _cxx_sys=$( { ldconfig -p || /sbin/ldconfig -p ; } 2>/dev/null | \
+                     awk '/libstdc\+\+\.so\.6 .*x86-64/ {print $NF; exit}')
+         if [ -z "$_cxx_sys" ] || ! grep -qawF "$_cxx_need" "$_cxx_sys" ; then
+            LD_LIBRARY_PATH=$COOT_PREFIX/lib/compat-cxx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+         fi
+      fi
+   elif [ -z "$LD_LIBRARY_PATH" ] ;  then
+	LD_LIBRARY_PATH=$COOT_PREFIX/lib
+   else
+	LD_LIBRARY_PATH=$COOT_PREFIX/lib:${LD_LIBRARY_PATH}
+   fi
+fi
+
+if [ $systype = Darwin ] ; then
+   if [ -z "$DYLD_FALLBACK_LIBRARY_PATH" ] ;  then
+	DYLD_FALLBACK_LIBRARY_PATH=$COOT_PREFIX/lib
+   else
+	DYLD_FALLBACK_LIBRARY_PATH=$COOT_PREFIX/lib:${DYLD_FALLBACK_LIBRARY_PATH}
+   fi
+   if [ -z "$LTDL_LIBRARY_PATH" ] ;  then
+	LTDL_LIBRARY_PATH=$COOT_PREFIX/lib
+   else
+	OLD_LTDL_LIBRARY_PATH=${LTDL_LIBRARY_PATH}
+	LTDL_LIBRARY_PATH=$COOT_PREFIX/lib:${LTDL_LIBRARY_PATH}
+   fi
+   # Point GTK at the bundled gdk-pixbuf loaders (PNG/JPEG/SVG/...).
+   # Without these, GTK falls back to the user's /opt/homebrew install,
+   # which may lack the SVG loader (librsvg) and leave toolbar icons
+   # blank. The cache file is generated by setup.sh at install time.
+   GDK_PIXBUF_MODULEDIR=$COOT_PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders
+   GDK_PIXBUF_MODULE_FILE=$COOT_PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache
+   export GDK_PIXBUF_MODULEDIR
+   export GDK_PIXBUF_MODULE_FILE
+
+   # Point GTK and GIO at the BUNDLED plugin trees.
+   #
+   # The GTK2 stack we ship is Homebrew's build, so its compiled-in module
+   # directory is /opt/homebrew/Cellar/gtk+/<ver>/lib and libgio's is
+   # $BREW/lib/gio/modules. Left alone, the bundled libgtk dlopens Homebrew's
+   # im-quartz.so from that path -- and that module links Homebrew's
+   # libgtk/libgdk/libgio by ABSOLUTE path, so the process ends up with two
+   # copies of each and macOS prints:
+   #
+   #   objc[...]: Class GdkQuartzView is implemented in both
+   #   /opt/homebrew/.../libgdk-quartz-2.0.0.dylib and <install>/lib/...
+   #   This may cause spurious casting failures and mysterious crashes.
+   #
+   # Only reproducible on a machine that HAS Homebrew's gtk+2 (developers); on
+   # a user's Mac the dlopen just fails and GTK uses its built-in simple input
+   # method. Setting these three keeps the app isolated either way.
+   # The immodules and the query tool are bundled by
+   # scripts/bundle_gtk_immodules.sh; gtk.immodules is written by setup.sh.
+   GTK_PATH=$COOT_PREFIX/lib/gtk-2.0
+   GTK_IM_MODULE_FILE=$COOT_PREFIX/lib/gtk-2.0/2.10.0/gtk.immodules
+   GTK_EXE_PREFIX=$COOT_PREFIX
+   GTK_DATA_PREFIX=$COOT_PREFIX
+   export GTK_PATH
+   export GTK_IM_MODULE_FILE
+   export GTK_EXE_PREFIX
+   export GTK_DATA_PREFIX
+
+   # GIO scans $BREW/lib/gio/modules for extensions (glib-networking, dconf).
+   # Usually empty, but populated on plenty of dev machines -- and any module
+   # found there drags in a second libgio the same way.
+   GIO_MODULE_DIR=$COOT_PREFIX/lib/gio/modules
+   export GIO_MODULE_DIR
+
+   # The bundled libraries were built in a package manager's prefix and fall
+   # back to configuration and data under it when these are unset. Pinning
+   # them keeps a Mac that has that package manager behaving like one that
+   # does not.
+   FONTCONFIG_FILE=$COOT_PREFIX/etc/fonts/fonts.conf
+   XDG_DATA_DIRS=$COOT_PREFIX/share
+   XDG_CONFIG_DIRS=$COOT_PREFIX/etc/xdg
+   GSETTINGS_BACKEND=memory
+   XLOCALEDIR=$COOT_PREFIX/share/X11/locale
+   LIBTHAI_DICTDIR=$COOT_PREFIX/share/libthai
+   OPENSSL_CONF=$COOT_PREFIX/etc/ssl/openssl.cnf
+   OPENSSL_MODULES=$COOT_PREFIX/lib/ossl-modules
+   export FONTCONFIG_FILE XDG_DATA_DIRS XDG_CONFIG_DIRS GSETTINGS_BACKEND \
+          XLOCALEDIR LIBTHAI_DICTDIR OPENSSL_CONF OPENSSL_MODULES
+fi
+if [ $systype = IRIX ] ; then 
+   if [ -z "$LD_LIBRARYN32_PATH" ] ;  then
+	LD_LIBRARYN32_PATH=$COOT_PREFIX/lib
+   else 
+	LD_LIBRARYN32_PATH=$COOT_PREFIX/lib:${LD_LIBRARYN32_PATH}
+   fi
+fi
+if [ $systype = IRIX64 ] ; then 
+   if [ -z "$LD_LIBRARYN32_PATH" ] ;  then
+	LD_LIBRARYN32_PATH=$COOT_PREFIX/lib
+   else 
+	LD_LIBRARYN32_PATH=$COOT_PREFIX/lib:${LD_LIBRARYN32_PATH}
+   fi
+fi
+
+
+# (Upstream's Py2 "non-local python" block -- which probed for
+# lib/python2.7/site.py and injected python2.7/site-packages into PYTHONPATH --
+# was removed. It was dead on a Py3 install and its output got stripped by the
+# hardening block below anyway.)
+
+# Bandicoot v0.1.0.1: harden against env leakage from parent processes.
+# Upstream Coot's wrapper above is Py2-flavoured and sets PYTHONHOME to
+# paths that don't exist on a Py3 install. When Bandicoot is launched
+# from SBGrid's phenix.refine (or any caller that exports its own
+# PYTHONHOME / PYTHONPATH), the wrong values would break Python init.
+# Override unconditionally; never trust the inherited PYTHONHOME.
+#
+# v0.1.4.2: prefer our OWN bundled standard library. Builds up to v0.1.4.1
+# bundled libpython3.13.dylib (the interpreter engine) but NOT the stdlib
+# (encodings/, os.py, lib-dynload/, ...), so PYTHONHOME had to borrow the
+# stdlib from an external conda that happened to have a matching Python.
+# On a machine without such a conda (e.g. default python 3.12, no conda at
+# the probed paths) embedded Python aborted at init with
+# "ModuleNotFoundError: No module named 'encodings'". scripts/
+# bundle_conda_deps.sh now copies the stdlib into $COOT_PREFIX/lib/
+# python3.X/, so when that's present point PYTHONHOME at our own prefix and
+# the install is genuinely self-contained. Fall back to the conda probe
+# only for legacy installs that predate the bundled stdlib.
+unset PYTHONHOME
+# The bundled stdlib is always present in a shipped install (build-time gate:
+# scripts/check_assets.sh requires lib/python3.X/encodings/), so PYTHONHOME is
+# our OWN prefix. There is deliberately NO external-conda fallback: probing
+# /opt/miniconda3 etc. made the launcher depend on a build-host path.
+for _d in "$COOT_PREFIX"/lib/python3.*/encodings; do
+    [ -d "$_d" ] && PYTHONHOME="$COOT_PREFIX" && break
+done
+unset _d
+# PYTHONPATH: prepend our coot/ module dir but preserve whatever the
+# parent process set (Phenix's libtbx etc. ride along this way). Strip
+# obvious version-incompatible entries -- a /python3.9/ or /python2.7/
+# site-packages would shadow our 3.13 imports with mismatched C
+# extensions and crash on first use.
+if [ -n "$PYTHONPATH" ]; then
+    PYTHONPATH=$(printf '%s\n' "$PYTHONPATH" | tr ':' '\n' | \
+                 grep -v '/python3\.9/' | grep -v '/python2\.7/' | \
+                 grep -v '/python3\.8/' | grep -v '/python3\.10/' | \
+                 grep -v '/python3\.11/' | grep -v '/python3\.12/' | \
+                 tr '\n' ':' | sed 's/:$//')
+fi
+if [ -n "$COOT_PYTHON_DIR" ]; then
+    if [ -n "$PYTHONPATH" ]; then
+        PYTHONPATH="$COOT_PYTHON_DIR:$PYTHONPATH"
+    else
+        PYTHONPATH="$COOT_PYTHON_DIR"
+    fi
+fi
+export PYTHONPATH
+
+export SYMINFO
+export COOT_PREFIX
+export COOT_STANDARD_RESIDUES
+# export COOT_REFMAC_LIB_DIR
+export COOT_PYTHON_DIR
+# export PYTHONPATH  -- exported just above by the v0.1.0.1 hardening block
+export PYTHONHOME
+export COOT_SCHEME_DIR
+export COOT_REF_STRUCTS
+export COOT_RESOURCES_FILE
+export COOT_PIXMAPS_DIR
+export COOT_DATA_DIR
+export REDUCE_HET_DICT
+export GUILE_LOAD_PATH
+export DYLD_FALLBACK_LIBRARY_PATH
+export LTDL_LIBRARY_PATH
+export LD_LIBRARY_PATH
+export LD_LIBRARYN32_PATH
+
+
+if [ "$1" = --check-libs ] ; then 
+   if [ $systype = Darwin ] ; then
+      otool -L $coot_bin
+   else
+      ldd -r $coot_bin
+   fi
+else
+
+   for arg in "$@" ;
+   do
+       if [ "$arg" = --disable-libtool-hack ] ; then
+           LTDL_LIBRARY_PATH=$OLD_LTDL_LIBRARY_PATH
+       fi
+   done
+
+   # which rsvg-convert
+   # otool -L $HOME/bin/rsvg-convert
+
+   # this doesn't fix the svg icon/library problem
+   # export DYLD_FALLBACK_LIBRARY_PATH=/Users/pemsley/autobuild/build-coot+rdkit-pre-release-gtk2-python/lib:/Users/pemsley/ccp4/ccp4-src-2015-02-05/ccp4-6.5/lib
+   # install librsvg: that fixes the svg icon/library problem
+
+   # "Use $@ to stop word splitting" from Ben Eisenbraun.
+   $coot_bin "$@"
+   status=$?
+   # BANDICOOT v0.2: 130 and 143 are "interrupted", not "crashed".
+   #
+   # Ctrl-C twice (or `kill` twice) makes Bandicoot take its escape hatch and
+   # _exit with the conventional 128+signal status. That is a non-zero exit and
+   # would otherwise print the crash banner below at the user who just asked it
+   # to stop, which reads as though something went wrong.
+   if [ $status = 130 ] || [ $status = 143 ] ; then
+      status=0
+   fi
+   if [ $status != 0 ] ; then
+      echo . ------ Coot crashed - trying to diagnose -----
+      #./guile -s $COOT_PREFIX/share/coot/scheme/coot-crash-catcher.scm $coot_real
+      # $COOT_PREFIX/bin/guile -s $COOT_PREFIX/share/coot/scheme/coot-crash-catcher.scm .libs/lt-`basename $coot_real`
+      unset PYTHONHOME
+      unset PYTHONPATH
+      # unset LD_LIBRARY_PATH
+      # only run the crash catcher if coot was compiled with guile
+      if [ "" = "-DUSE_GUILE" ] ; then
+          if [ -e $GUILE_BIN ] ; then
+              # diagnose guile if we can
+              if [ -e /usr/bin/ldd ] ; then
+                  echo ldd -r on guile gives:
+                  ldd -r $GUILE_BIN
+              fi
+              if $GUILE_BIN --version ; then
+                  echo catching the crash log:
+                  $GUILE_BIN -s $COOT_PREFIX/share/coot/scheme/coot-crash-catcher.scm $coot_bin $*
+              else
+                  echo failed to launch the crash catcher - bad guile
+            fi
+         fi
+      fi
+   fi
+   exit $status
+fi
+

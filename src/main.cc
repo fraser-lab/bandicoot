@@ -200,7 +200,7 @@ extern "C" void bandicoot_signal_exit_now(int sig) {
    ssize_t ignored = write(STDERR_FILENO, msg, sizeof(msg) - 1);
    (void) ignored;   // nothing useful to do if even this fails
    // 128 + signal number, the shell's convention for "terminated by this
-   // signal". src/coot.in maps 130/143 back to 0 so the launcher does not
+   // signal". src/bcoot.in maps 130/143 back to 0 so the launcher does not
    // announce a crash at a user who asked it to stop.
    _exit(128 + sig);
 }
@@ -232,7 +232,7 @@ static gboolean bandicoot_signal_quit(gpointer data) {
 // Windows has no launcher script, so the program sets up for itself the
 // environment that bin/coot provides on the other platforms, relative to
 // where it is installed: the parent of the folder it is in (bin/, or
-// libexec/ in a developer install). Mirror any change here in src/coot.in.
+// libexec/ in a developer install). Mirror any change here in src/bcoot.in.
 static void bandicoot_win_setup_environment() {
 
    namespace fs = std::filesystem;
@@ -256,25 +256,25 @@ static void bandicoot_win_setup_environment() {
    const std::string P = utf8(prefix);
    const std::string data = P + "/share/coot";
 
-   set("COOT_PREFIX",            P);
-   set("COOT_DATA_DIR",          data);
-   set("COOT_PIXMAPS_DIR",       data + "/pixmaps");
+   set("BCOOT_PREFIX",            P);
+   set("BCOOT_DATA_DIR",          data);
+   set("BCOOT_PIXMAPS_DIR",       data + "/pixmaps");
    set("SYMINFO",                data + "/syminfo.lib");
-   set("COOT_STANDARD_RESIDUES", data + "/standard-residues.pdb");
-   set("COOT_RESOURCES_FILE",    data + "/cootrc");
-   set("COOT_REF_STRUCTS",       data + "/reference-structures");
-   set("COOT_SCHEME_DIR",        data + "/scheme");
+   set("BCOOT_STANDARD_RESIDUES", data + "/standard-residues.pdb");
+   set("BCOOT_RESOURCES_FILE",    data + "/cootrc");
+   set("BCOOT_REF_STRUCTS",       data + "/reference-structures");
+   set("BCOOT_SCHEME_DIR",        data + "/scheme");
    set("REDUCE_HET_DICT",        data + "/reduce_wwPDB_het_dict.txt");
    // a user's own monomer library wins over the bundled one
-   if (! g_getenv("CLIBD_MON") && ! g_getenv("COOT_REFMAC_LIB_DIR"))
-      set("COOT_REFMAC_LIB_DIR", data + "/lib");
+   if (! g_getenv("CLIBD_MON") && ! g_getenv("BCOOT_REFMAC_LIB_DIR") && ! g_getenv("COOT_REFMAC_LIB_DIR"))
+      set("BCOOT_REFMAC_LIB_DIR", data + "/lib");
    set("LANG",       "C");
    set("LC_ALL",     "C");
    set("LC_NUMERIC", "C");
    // Preferences live in the home folder, which Windows does not name in
-   // HOME. bandicoot.bat sets COOT_HOME; started without it, use the profile.
-   if (! g_getenv("HOME") && ! g_getenv("COOT_HOME") && g_getenv("USERPROFILE"))
-      set("COOT_HOME", g_getenv("USERPROFILE"));
+   // HOME. bandicoot.bat sets BCOOT_HOME; started without it, use the profile.
+   if (! g_getenv("HOME") && ! g_getenv("BCOOT_HOME") && ! g_getenv("COOT_HOME") && g_getenv("USERPROFILE"))
+      set("BCOOT_HOME", g_getenv("USERPROFILE"));
 
    // programs Bandicoot runs are installed beside it
    std::string path = utf8(prefix / "bin");
@@ -294,7 +294,7 @@ static void bandicoot_win_setup_environment() {
       g_unsetenv("PYTHONHOME");   // never one inherited from another Python
    const bool have_coot_py = fs::is_directory(coot_py, ec);
    if (have_coot_py)
-      set("COOT_PYTHON_DIR", utf8(coot_py));
+      set("BCOOT_PYTHON_DIR", utf8(coot_py));
    // Keep the caller's PYTHONPATH (Phenix's modules ride along this way),
    // less any other Python version's modules, which would shadow ours.
    std::string python_path = have_coot_py ? utf8(coot_py) : "";
@@ -953,7 +953,7 @@ void load_gtk_resources() {
    std::string gtkrcfile = coot::package_data_dir() + "/cootrc";
 
    // over-ridden by user?
-   char *s = getenv("COOT_RESOURCES_FILE");
+   char *s = getenv("BCOOT_RESOURCES_FILE");
    if (s) {
       gtkrcfile = s;
    }
@@ -1298,26 +1298,26 @@ void setup_rgb_reps() {
 
 void check_reference_structures_dir() {
 
-   char *coot_reference_structures = getenv("COOT_REF_STRUCTS");
+   char *coot_reference_structures = getenv("BCOOT_REF_STRUCTS");
    if (coot_reference_structures) {
       struct stat buf;
       int status = stat(coot_reference_structures, &buf); 
       if (status != 0) { // file was not found in default location either
 	 std::cout << "WARNING:: The reference structures directory "
-		   << "(COOT_REF_STRUCTS): "
+		   << "(BCOOT_REF_STRUCTS): "
 		   << coot_reference_structures << " was not found." << std::endl;
 	 std::cout << "          Ca->Mainchain will not be possible." << std::endl;
       }
    } else {
 
-      // check in the default place: $COOT_DATA_DIR / $PKGDATADIR
+      // check in the default place: $BCOOT_DATA_DIR / $PKGDATADIR
       std::string ref_structs_dir =
 	 coot::package_data_dir() + "/reference-structures";
       struct stat buf;
       int status = stat(ref_structs_dir.c_str(), &buf); 
       if (status != 0) { // file was not found in default location either
 	 std::cout << "WARNING:: No reference-structures found (in default location)."
-		   << "          and COOT_REF_STRUCTS was not defined." << std::endl;
+		   << "          and BCOOT_REF_STRUCTS was not defined." << std::endl;
 	 std::cout << "          Ca->Mainchain will not be possible." << std::endl;
       }
    }

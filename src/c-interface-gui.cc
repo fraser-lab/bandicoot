@@ -1355,10 +1355,8 @@ store_window_position(int window_type, GtkWidget *widget) {
  *         the preferences directory. */
 void graphics_window_size_and_position_to_preferences() {
 
-   // Note to self: is there a "get preferences dir" function?
-   std::string h = coot::get_home_dir();
-   if (!h.empty()) {
-      std::string pref_dir = coot::util::append_dir_dir(h, ".coot-preferences");
+   std::string pref_dir = coot::bcoot_preferences_dir();
+   if (!pref_dir.empty()) {
       if (! coot::is_directory_p(pref_dir)) {
          // make it
 	 // pref_dir = coot::get_directory(pref_dir); // oops not in this branch.
@@ -6605,7 +6603,7 @@ curlew_install_extension_file(const std::string &file_name, const std::string &c
       url_prefix += "/";
       url_prefix += file_name;
 
-      std::string download_dir = "coot-download";
+      std::string download_dir = "bcoot-download";
       download_dir = coot::get_directory(download_dir.c_str());
       std::string dl_fn = download_dir + "/";
       dl_fn += file_name;
@@ -6625,7 +6623,7 @@ curlew_install_extension_file(const std::string &file_name, const std::string &c
                // I want a function that returns preferences_dir
                std::string home_directory = coot::get_home_dir();
                if (!home_directory.empty()) {
-                  std::string preferences_dir = coot::util::append_dir_dir(home_directory, ".coot-preferences");
+                  std::string preferences_dir = coot::bcoot_preferences_dir();
                   std::string preferences_file_name = coot::util::append_dir_file(preferences_dir, file_name);
                   std::cout << "debug:: attempting to copy " << dl_fn << " as " << preferences_file_name << std::endl;
                   int status = coot::copy_file(dl_fn, preferences_file_name); // it returns a bool actually
@@ -6666,7 +6664,7 @@ curlew_uninstall_extension_file(const std::string &file_name) {
    std::string home = coot::get_home_dir();
    if (!home.empty()) {
       std::string home_directory(home);
-      std::string preferences_dir = coot::util::append_dir_dir(home_directory, ".coot-preferences");
+      std::string preferences_dir = coot::bcoot_preferences_dir();
       std::string preferences_file_name = coot::util::append_dir_file(preferences_dir, file_name);
       std::string renamed_file_name = preferences_file_name + "_uninstalled";
       if (coot::file_exists(preferences_file_name)) {
@@ -6735,7 +6733,7 @@ void curlew_dialog_install_extensions(GtkWidget *curlew_dialog, int n_extensions
 		     url_prefix += "/";
 		     url_prefix += file_name;
 
-		     std::string download_dir = "coot-download"; // FIXME
+		     std::string download_dir = "bcoot-download"; // FIXME
 		     std::string dl_fn = download_dir + "/";
 		     dl_fn += file_name;
 
@@ -6755,7 +6753,7 @@ void curlew_dialog_install_extensions(GtkWidget *curlew_dialog, int n_extensions
 			      // I want a function that returns preferences_dir
                               std::string home_directory = coot::get_home_dir();
                               if (!home_directory.empty()) {
-				 std::string preferences_dir = coot::util::append_dir_dir(home_directory, ".coot-preferences");
+				 std::string preferences_dir = coot::bcoot_preferences_dir();
 				 std::string preferences_file_name = coot::util::append_dir_file(preferences_dir, file_name);
                                  std::cout << "debug:: attempting to rename " << dl_fn << " as " << preferences_file_name << std::endl;
 #ifndef WINDOWS_MINGW

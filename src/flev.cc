@@ -842,7 +842,7 @@ coot::write_fle_centres(const std::vector<fle_residues_helper_t> &v,
       std::cout << std::endl;
    }
    
-   std::string file_name = "coot-tmp-fle-view-residue-info.txt";
+   std::string file_name = "bcoot-tmp-fle-view-residue-info.txt";
    std::ofstream of(file_name.c_str());
    if (!of) {
       std::cout << "failed to open output file " << file_name << std::endl;
@@ -991,7 +991,7 @@ coot::write_ligand_atom_accessibilities(const std::vector<std::pair<coot::atom_s
    // and write out the coordinates and the atom name and the
    // solvent_accessibility.
 
-   std::string file_name = "coot-tmp-fle-view-solvent-accessibilites.txt";
+   std::string file_name = "bcoot-tmp-fle-view-solvent-accessibilites.txt";
    std::ofstream of(file_name.c_str());
    if (!of) {
       std::cout << "failed to open output file " << file_name << std::endl;

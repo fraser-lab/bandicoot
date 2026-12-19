@@ -261,7 +261,7 @@ def refmac_calc_sfs_make_mtz_with_columns(pdb_in_file_name, mtz_file_name,
 
     global refmac_extra_params
     
-    refmac_stub = os.path.join("coot-refmac",
+    refmac_stub = os.path.join("bcoot-refmac",
                                strip_path(file_name_sans_extension(pdb_in_file_name)))
     pdb_out_file_name = refmac_stub + "-refmaced.pdb"
     mtz_out_file_name = mtz_refmaced_file_name
@@ -343,7 +343,7 @@ def pdbe_get_pdb_and_sfs_cif(include_get_sfs_flag,
     # At the moment PDBe wants lower case entry ids?! So we make them
     entry_id = entry_id.lower()
 
-    coot_download_dir = get_directory("coot-download")
+    coot_download_dir = get_directory("bcoot-download")
     if (not coot_download_dir):
         info_dialog("Failed to make download directory")
     else:
@@ -413,12 +413,12 @@ def pdbe_get_pdb_and_sfs_cif(include_get_sfs_flag,
                 download_thread_status = "done"
             else:
                 # the coot refmac interface writes its
-                # output in coot-refmac directory.  If
+                # output in bcoot-refmac directory.  If
                 # that doesn't exist and we can't make
                 # it, then give up.
                 #
                 if (not make_directory_maybe("coot_refmac") == 0):
-                    info_dialog("Can't make output directory coot-refmac")
+                    info_dialog("Can't make output directory bcoot-refmac")
                 else:
                     if (os.path.isfile(sfs_cif_file_name) and
                         os.stat(sfs_cif_file_name).st_size > 0):
@@ -564,10 +564,10 @@ def pdbe_get_pdb_and_sfs_cif(include_get_sfs_flag,
 #       sfs_cif_url = "http://www.ebi.ac.uk/pdbe-srv/view/files/r" + #                       entry_id + "sf.ent"
         pdb_url     = "https://www.ebi.ac.uk/pdbe/entry-files/pdb" + entry_id + coords_type
         sfs_cif_url = "https://www.ebi.ac.uk/pdbe/entry-files/r"   + entry_id + "sf.ent"
-        pdb_file_name = os.path.join("coot-download", entry_id + coords_type)
-        sfs_cif_file_name = os.path.join("coot-download", "r" + entry_id + "sf.cif")
-        sfs_mtz_file_name = os.path.join("coot-download", "r" + entry_id + "sf.mtz")
-        refmac_out_mtz_file_name = os.path.join("coot-download",
+        pdb_file_name = os.path.join("bcoot-download", entry_id + coords_type)
+        sfs_cif_file_name = os.path.join("bcoot-download", "r" + entry_id + "sf.cif")
+        sfs_mtz_file_name = os.path.join("bcoot-download", "r" + entry_id + "sf.mtz")
+        refmac_out_mtz_file_name = os.path.join("bcoot-download",
                                                 "r" + entry_id + "-refmac.mtz")
         refmac_log_file_name = "refmac-from-coot-" + str(refmac_count) + ".log" # set in run_refmac_by_filename
         progr_widgets = progress_dialog(pdb_file_name, sfs_cif_file_name)

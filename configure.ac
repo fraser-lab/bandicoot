@@ -574,7 +574,7 @@ goograph/Makefile
 lbg/Makefile
 doc/Makefile
 src/Makefile
-src/coot
+src/bcoot
 python/coot_load_modules.py
 data/Makefile
 data/rama-coeffs/Makefile

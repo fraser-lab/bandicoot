@@ -30,7 +30,20 @@ namespace coot {
 
    std::string get_home_dir();
 
-   // The user can set COOT_DATA_DIR (in fact this is the usual case
+   // ~/.bcoot-preferences (empty if there is no home directory). Callers
+   // create it when they first write there. The first call makes the
+   // one-time move from Coot's ~/.coot-preferences: see the definition.
+   std::string bcoot_preferences_dir();
+
+   // A Bandicoot file name in a user's folder, or Coot's older name for it
+   // when only that exists: bcoot_or_coot_file(dir, "0-bcoot.state.py",
+   // "0-coot.state.py"). For reading; files are always written under the
+   // Bandicoot name.
+   std::string bcoot_or_coot_file(const std::string &dir,
+                                  const std::string &bcoot_name,
+                                  const std::string &coot_name);
+
+   // The user can set BCOOT_DATA_DIR (in fact this is the usual case
    // when using binaries) and that should over-ride the built-in
    // PKGDATADIR.
    //
@@ -40,7 +53,7 @@ namespace coot {
    // Use this to find things in $prefix/share/RDKit
    std::string rdkit_package_data_dir();
 
-   // use env var COOT_N_THREADS (or fallback) to get the number of threads
+   // use env var BCOOT_N_THREADS (or fallback) to get the number of threads
    unsigned int get_max_number_of_threads();
    // sets this:
    static unsigned int coot_n_threads;

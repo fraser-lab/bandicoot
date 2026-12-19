@@ -7,7 +7,7 @@
 # Those come from compile-time fallback macros baked into the Bandicoot-compiled
 # binaries (-DPKGDATADIR / -DPKGPYTHONDIR, derived from --prefix) and from the
 # launcher scripts. They're dead fallbacks at runtime (the wrapper exports
-# COOT_DATA_DIR from the real extract location), but they leak the builder's
+# BCOOT_DATA_DIR from the real extract location), but they leak the builder's
 # identity and are a stale-object smell: if `/Users/<builder>` is present, an
 # old object survived a prefix change (build.sh builds RELEASE from clean and
 # configures with a generic BANDICOOT_COMPILE_PREFIX to prevent exactly this).

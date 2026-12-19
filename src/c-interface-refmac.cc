@@ -622,7 +622,7 @@ void execute_refmac(GtkWidget *window) {
 		     std::cout << " Running refmac from mtz file " << mtz_in_filename << "(not map)" << std::endl;
 		  }
 
-		  std::string refmac_dir("coot-refmac");
+		  std::string refmac_dir("bcoot-refmac");
 		  short int have_ccp4i_project = 0;
 		  if (graphics_info_t::refmac_ccp4i_project_dir != "") {
 		     refmac_dir = graphics_info_t::refmac_ccp4i_project_dir;

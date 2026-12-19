@@ -10,7 +10,7 @@ def run_prosmart(imol_target, imol_ref, include_side_chains=False):
   extra arg: include_side_chains=False
   """
 
-  dir_stub = "coot-ccp4"
+  dir_stub = "bcoot-ccp4"
   make_directory_maybe(dir_stub)
   target_pdb_file_name = os.path.join(dir_stub,
                                       molecule_name_stub(imol_target, 0).replace(" ", "_") + "-prosmart.pdb")
@@ -44,7 +44,7 @@ def add_prosmart_secondary_structure_restraints(imol, do_mc_h_bonds_also_flag):
 
     import os
 
-    dir_stub = get_directory("coot-ccp4")
+    dir_stub = get_directory("bcoot-ccp4")
     stub_name = molecule_name_stub(imol, 0)
 
     helix_pdb_file_name_rwd = stub_name + "-helix.pdb"
@@ -65,7 +65,7 @@ def add_prosmart_secondary_structure_restraints(imol, do_mc_h_bonds_also_flag):
     if do_mc_h_bonds_also_flag:
         write_pdb_file(imol, h_bonds_pdb_file_name)
 
-    # ProSMART writes results in ProSMART_Output, so we change to the coot-ccp4 directory
+    # ProSMART writes results in ProSMART_Output, so we change to the bcoot-ccp4 directory
     # so that it puts it in the place we expect it
 
     current_dir = os.getcwd()

@@ -39,11 +39,11 @@ void
 coot::multi_build_terminal_residue_addition::setup_standard_residues_mol() {
 
    standard_residues_mol = 0;
-   std::string standard_env_dir = "COOT_STANDARD_RESIDUES";
+   std::string standard_env_dir = "BCOOT_STANDARD_RESIDUES";
    const char *filename_str = getenv(standard_env_dir.c_str());
    std::string filename;
    if (! filename_str) {
-      std::string standard_residues_file_name = package_data_dir(); // check COOT_PREFIX
+      std::string standard_residues_file_name = package_data_dir(); // check BCOOT_PREFIX
       standard_residues_file_name += "/";
       standard_residues_file_name += "standard-residues.pdb";
       filename = standard_residues_file_name;
@@ -336,7 +336,7 @@ coot::stored_fragment_t::try_assign_sidechains(coot::stored_fragment_t &stored_f
       std::string llkdfile = pkg_data_dir + "/cootaneer-llk-2.40.dat";
       // was that over-ridden?
 
-      const char *cp = getenv("COOT_PREFIX");
+      const char *cp = getenv("BCOOT_PREFIX");
       if (cp) {
 	 llkdfile = cp;
 	 llkdfile += "/share/coot/cootaneer-llk-2.40.dat";

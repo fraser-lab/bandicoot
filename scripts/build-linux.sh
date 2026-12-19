@@ -338,11 +338,14 @@ rm -f "${PREFIX}/.bandicoot-release-stamp"
 # Python compiles the modules itself on first import.
 if [ "${CONFIG_PREFIX}" = "${PREFIX}" ]; then
     echo "==> make install -> ${PREFIX}"
+    # an earlier build's bin/bcoot was a symlink to bin/coot
+    [ -L "${PREFIX}/bin/bcoot" ] && rm -f "${PREFIX}/bin/bcoot"
     make install py_compile=/dev/null
 else
     # DESTDIR only prepends to the install paths; overriding prefix at install
     # time instead would recompile the objects that embed it.
-    if [ -n "$(ls -A "${PREFIX}" 2>/dev/null)" ] && [ ! -x "${PREFIX}/bin/coot" ]; then
+    if [ -n "$(ls -A "${PREFIX}" 2>/dev/null)" ] && [ ! -x "${PREFIX}/bin/bcoot" ] && \
+       [ ! -x "${PREFIX}/bin/coot" ]; then
         echo "!! build-linux.sh: ${PREFIX} is not empty and is not a Bandicoot install;" >&2
         echo "   a release build replaces its contents, so it will not touch it" >&2
         exit 1
@@ -377,11 +380,12 @@ if [ "${_rp_fail}" != "0" ]; then
     exit 1
 fi
 
-# The launcher (bin/coot) runs libexec/Bandicoot, as on macOS.
+# The launcher (bin/bcoot) runs libexec/Bandicoot, as on macOS.
 if [ -f "${PREFIX}/libexec/coot-bin" ]; then
     mv -f "${PREFIX}/libexec/coot-bin" "${PREFIX}/libexec/Bandicoot"
 fi
-ln -sf coot "${PREFIX}/bin/bcoot"
+# The launcher was bin/coot before it was renamed; remove one left by an older build.
+rm -f "${PREFIX}/bin/coot"
 # The pyrogen command is no longer installed; remove one left by an older build.
 rm -f "${PREFIX}/bin/pyrogen"
 

@@ -17,7 +17,7 @@
 import pygtk, gtk, pango
 
 if (os.name == 'nt'):
-    home_dir = os.getenv('COOT_HOME')
+    home_dir = (os.getenv('BCOOT_HOME') or os.getenv('COOT_HOME'))
 else:
     home_dir = os.getenv('HOME')
 rapper_dir = os.path.join(os.path.normpath(home_dir), "rappermc")

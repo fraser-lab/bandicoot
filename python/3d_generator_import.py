@@ -42,7 +42,7 @@ if not os.getenv("CLIBD"):
 # Mmmh. FIXME!!!!
 # home = os.getenv("HOME")
 # if (not home and is_windows()):
-#     home = os.getenv("COOT_HOME")
+#     home = os.getenv("BCOOT_HOME")
 # if home:
 #     prodrg_xyzin      = os.path.join(home, "Projects",
 #                                      "build-xp-python", "lbg", "prodrg-in.mdl")
@@ -264,7 +264,7 @@ def import_from_prodrg(minimize_mode, res_name):
 
     # main line of import_from_prodrg
     #
-    prodrg_dir = "coot-ccp4"
+    prodrg_dir = "bcoot-ccp4"
 
     make_directory_maybe(prodrg_dir)
     prodrg_xyzout = os.path.join(prodrg_dir, "prodrg-" + res_name + ".pdb")
@@ -515,15 +515,15 @@ def prodrg_flat(imol_in, chain_id_in, res_no_in):
 
     selection_string = "//" + chain_id_in + "/" + str(res_no_in)
     imol = new_molecule_by_atom_selection(imol_in, selection_string)
-    prodrg_input_file_name = os.path.join("coot-ccp4", "tmp-residue-for-prodrg.pdb")
-    prodrg_output_mol_file = os.path.join("coot-ccp4", ".coot-to-lbg-mol")
-    prodrg_output_pdb_file = os.path.join("coot-ccp4", ".coot-to-lbg-pdb")
-    prodrg_output_lib_file = os.path.join("coot-ccp4", ".coot-to-lbg-lib")
-    prodrg_log             = os.path.join("coot-ccp4", "tmp-prodrg-flat.log")
+    prodrg_input_file_name = os.path.join("bcoot-ccp4", "tmp-residue-for-prodrg.pdb")
+    prodrg_output_mol_file = os.path.join("bcoot-ccp4", ".bcoot-to-lbg-mol")
+    prodrg_output_pdb_file = os.path.join("bcoot-ccp4", ".bcoot-to-lbg-pdb")
+    prodrg_output_lib_file = os.path.join("bcoot-ccp4", ".bcoot-to-lbg-lib")
+    prodrg_log             = os.path.join("bcoot-ccp4", "tmp-prodrg-flat.log")
     set_mol_displayed(imol, 0)
     set_mol_active   (imol, 0)
     write_pdb_file(imol, prodrg_input_file_name)
-    make_directory_maybe("coot-ccp4")
+    make_directory_maybe("bcoot-ccp4")
     arg_list = ["XYZIN",  prodrg_input_file_name,
                 "MOLOUT", prodrg_output_mol_file,
                 "XYZOUT", prodrg_output_pdb_file,
@@ -556,7 +556,7 @@ def prodrg_plain(mode, imol_in, chain_id_in, res_no_in):
 
     selection_string = "//" + chain_id_in + "/" + str(res_no_in)
     imol = new_molecule_by_atom_selection(imol_in, selection_string)
-    stub = os.path.join("coot-ccp4", "prodrg-tmp-" + str(os.getpid()))
+    stub = os.path.join("bcoot-ccp4", "prodrg-tmp-" + str(os.getpid()))
     # make the name different as not to be confused with the global
     # prodrg_xyzin.
     prodrg_xyzinX = stub + "-xyzin.pdb"
@@ -613,8 +613,8 @@ def fle_view(imol, chain_id, res_no, ins_code):
         #
         #if (is_windows()):
         #    import subprocess
-        #    lbg_ready = os.path.abspath(os.path.join("coot-ccp4",
-        #                                              ".coot-to-lbg-mol-ready"))
+        #    lbg_ready = os.path.abspath(os.path.join("bcoot-ccp4",
+        #                                              ".bcoot-to-lbg-mol-ready"))
         #    print "BL DEBUG:: lbg_ready is", lbg_ready
         #    if os.path.isfile(lbg_ready):
         #        subprocess.call("copy /b /y " + lbg_ready + " +,, " + lbg_ready
@@ -623,8 +623,8 @@ def fle_view(imol, chain_id, res_no, ins_code):
         #        subprocess.call("copy NUL " + lbg_ready, shell=True)
         #else:
         #    popen_command("touch",
-        #                  [os.path.join("coot-ccp4",
-        #                                ".coot-to-lbg-mol-ready")],
+        #                  [os.path.join("bcoot-ccp4",
+        #                                ".bcoot-to-lbg-mol-ready")],
         #                  [],
         #                  "/dev/null", False)
 

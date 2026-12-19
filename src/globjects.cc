@@ -1391,7 +1391,7 @@ float graphics_info_t::difference_map_peaks_max_closeness = 2.0; // A
 #ifdef USE_GUILE
 std::string graphics_info_t::save_state_file_name = "0-coot.state.scm";
 #else
-std::string graphics_info_t::save_state_file_name = "0-coot.state.py";
+std::string graphics_info_t::save_state_file_name = "0-bcoot.state.py";
 #endif
 
 // auto-read mtz columns

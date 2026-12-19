@@ -4,7 +4,7 @@
 
 #include <string>
 
-#define MONOMER_DIR_STR "COOT_CCP4SRS_DIR"
+#define MONOMER_DIR_STR "BCOOT_CCP4SRS_DIR"
 
 namespace coot { 
    int get_min_match(const int &n1, const float similarity);

@@ -86,7 +86,7 @@ copy_bin() {
 copy_bin "$PROBE_SRC"  || true
 copy_bin "$REDUCE_SRC" || true
 
-# Bundle reduce's heteroatom dictionary into share/coot/. coot.in
+# Bundle reduce's heteroatom dictionary into share/coot/. bcoot.in
 # exports REDUCE_HET_DICT to point here, so reduce -build picks it up
 # without us needing to pass -DB on every invocation.
 SHARE_DIR="$PREFIX/share/coot"

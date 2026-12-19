@@ -28,7 +28,7 @@ def register_coot_icons():
   import glob
   iconfactory = gtk.IconFactory()
   stock_ids   = gtk.stock_list_ids()
-  pixbuf_dir = os.getenv('COOT_PIXMAPS_DIR')
+  pixbuf_dir = os.getenv('BCOOT_PIXMAPS_DIR')
   if (not pixbuf_dir):
     pixbuf_dir = os.path.join(get_pkgdatadir(), "pixmaps")
   patt = os.path.normpath(pixbuf_dir + '/*.svg')
@@ -104,7 +104,7 @@ if (have_coot_python):
       import os, glob
       stock_icon_ls = gtk.stock_list_ids()
       # coot icons
-      pixbuf_dir = os.getenv('COOT_PIXMAPS_DIR')
+      pixbuf_dir = os.getenv('BCOOT_PIXMAPS_DIR')
       if (not pixbuf_dir):
         pixbuf_dir = os.path.join(get_pkgdatadir(), "pixmaps")
       patt = os.path.normpath(pixbuf_dir + '/*.svg')
@@ -558,7 +558,7 @@ if (have_coot_python):
     coot_main_toolbar = coot_python.main_toolbar()
     coot_main_toolbar.connect("button-press-event", show_pop_up_menu)
 
-# save a toolbar button to ~/.coot-preferences/coot_toolbuttons.py
+# save a toolbar button to ~/.bcoot-preferences/bcoot_toolbuttons.py
 #
 def save_toolbar_to_init_file(button_label, callback_function,
                               icon=None, tooltip=None,
@@ -583,26 +583,26 @@ def save_toolbar_to_init_file(button_label, callback_function,
   
   home = os.getenv('HOME')
   if (not home and os.name == 'nt'):
-    home = os.getenv('COOT_HOME')
+    home = (os.getenv('BCOOT_HOME') or os.getenv('COOT_HOME'))
   if not home:
     print("BL ERROR:: could not find a home directory")
   else:
-    filename = os.path.join(home, ".coot-preferences", "coot_toolbuttons.py")
+    filename = os.path.join(home, ".bcoot-preferences", "bcoot_toolbuttons.py")
     remove_line_containing_from_file(["coot_toolbar_button", button_label],
                                      filename)
     save_string_to_file(save_str, filename)
 
     
-# remove a toolbar from  ~/.coot-preferences/coot_toolbuttons.py
+# remove a toolbar from  ~/.bcoot-preferences/bcoot_toolbuttons.py
 #
 def remove_toolbar_from_init_file(button_label):
   home = os.getenv('HOME')
   if (not home and os.name == 'nt'):
-    home = os.getenv('COOT_HOME')
+    home = (os.getenv('BCOOT_HOME') or os.getenv('COOT_HOME'))
   if not home:
     print("BL ERROR:: could not find a home directory")
   else:    
-    filename = os.path.join(home, ".coot-preferences", "coot_toolbuttons.py")
+    filename = os.path.join(home, ".bcoot-preferences", "bcoot_toolbuttons.py")
     remove_str_ls = ["coot_toolbar_button", button_label]
     if (os.path.isfile(filename)):
       remove_line_containing_from_file(remove_str_ls, filename)

@@ -77,7 +77,7 @@ void inner_main(void *closure, int argc, char **argv) {
   std::string d1 = coot::util::append_dir_dir(coot::package_data_dir(), "scheme");
   std::string d2;
   std::string scheme_dir = d1;
-  char *e = getenv(COOT_SCHEME_DIR);
+  char *e = getenv(BCOOT_SCHEME_DIR);
   if (e) {
      d2 = e;
      scheme_dir = d2;

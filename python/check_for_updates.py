@@ -206,11 +206,11 @@ def download_binary_dialog(version_string, use_curl=False):
         idle_func()  # call once for to get existing updates
 
     # main line
-    coot_prefix = os.getenv("COOT_PREFIX")
+    coot_prefix = os.getenv("BCOOT_PREFIX")
     coot_prefix = os.path.normpath(coot_prefix) # needed for WinCoot?! FIXME
     if not directory_is_modifiable_qm(coot_prefix):
         if not coot_prefix:
-            info_dialog("COOT_PREFIX is not set.  Download not started.")
+            info_dialog("BCOOT_PREFIX is not set.  Download not started.")
         else:
             info_dialog("Directory " + coot_prefix + " is not modifiable.\n" + "Download/install not started.")
     else:
@@ -230,7 +230,7 @@ def restart_dialog(extra_text=""):
         if is_windows():
             # we need the name of the installer, should be in pending-install
             coot_command = get_latest_pending_version()  # shall be full path name
-            prefix_dir = os.getenv("COOT_PREFIX")
+            prefix_dir = os.getenv("BCOOT_PREFIX")
 
             coot_args =["/instdir=" + prefix_dir,
                         "/startdir=" + os.getcwd(),
@@ -357,7 +357,7 @@ def check_for_updates_gui(use_curl=False):
 def get_latest_pending_version():
     if is_windows():
         import glob
-        prefix_dir = os.getenv("COOT_PREFIX")
+        prefix_dir = os.getenv("BCOOT_PREFIX")
         pending_dir = os.path.join(prefix_dir, "pending-install")
         if os.path.isdir(pending_dir):
             installer_glob = os.path.join(pending_dir, "WinCoot*.exe")

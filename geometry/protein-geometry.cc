@@ -22,6 +22,7 @@
  */
 
 #include <string.h>
+#include "utils/bcoot-env.hh"
 #include <iostream>
 #include <iomanip>
 #include <fstream>
@@ -506,7 +507,7 @@ coot::protein_geometry::comp_id_to_file_name(const std::string &comp_id) const {
    std::string file_name;
 
    if (comp_id.length() > 0) { 
-      char *cmld = getenv("COOT_MONOMER_LIB_DIR");
+      char *cmld = bcoot_getenv("BCOOT_MONOMER_LIB_DIR");
       std::string d;
       if (! cmld) {
 	 d = coot::package_data_dir();
@@ -554,14 +555,14 @@ coot::protein_geometry::try_dynamic_add(const std::string &resname, int read_num
    //
    // It is a heirachy of setting
    //
-   // The highest priority is COOT_REFMAC_LIB_DIR, if that is set we use it.
-   // If COOT_REFMAC_LIB_DIR is then try CLIB (a CCP4 setting).
+   // The highest priority is BCOOT_REFMAC_LIB_DIR, if that is set we use it.
+   // If BCOOT_REFMAC_LIB_DIR is then try CLIB (a CCP4 setting).
    // If that is not set, then we fall back to the default directory:
    // $prefix/share/coot onto which we tag a "lib" dir.
    // 
 
-   char *s  = getenv("COOT_REFMAC_LIB_DIR");
-   char *cmld = getenv("COOT_MONOMER_LIB_DIR");
+   char *s  = bcoot_getenv("BCOOT_REFMAC_LIB_DIR");
+   char *cmld = bcoot_getenv("BCOOT_MONOMER_LIB_DIR");
 
    if (s) {
 
@@ -580,7 +581,7 @@ coot::protein_geometry::try_dynamic_add(const std::string &resname, int read_num
       // second variable is not a reasonable thing to ask of anyone.
       //
       // CLIBD_MON points AT the monomers directory (<ccp4>/lib/data/monomers),
-      // not at lib/ -- which is exactly the COOT_MONOMER_LIB_DIR convention
+      // not at lib/ -- which is exactly the BCOOT_MONOMER_LIB_DIR convention
       // used below, so routing it through cmld means the path building needs no
       // special case. s is set too, only because the guard below rejects a null
       // s before cmld is ever consulted.

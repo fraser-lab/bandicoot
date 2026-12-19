@@ -24,6 +24,7 @@
 #ifdef USE_PYTHON
 #include <Python.h> // this is here get round header warnings
 #endif
+#include "utils/bcoot-env.hh"
 
 #include <sys/types.h>  // for stating
 #include <sys/stat.h>
@@ -3466,7 +3467,7 @@ lbg_info_t::init(GtkBuilder *builder) {
    // Hack in a button (or hide the hbox) for PE to test stuff
    //
    if (use_graphics_interface_flag) {
-      if (getenv("COOT_LBG_TEST_FUNCTION") != NULL) {
+      if (bcoot_getenv("BCOOT_LBG_TEST_FUNCTION") != NULL) {
          gtk_widget_show(pe_test_function_button);
       }
    }
@@ -3824,11 +3825,11 @@ lbg_info_t::watch_for_mdl_from_coot(gpointer user_data) {
    //
 
    std::string coot_dir = l->get_flev_analysis_files_dir();
-   std::string coot_ccp4_dir = coot_dir + "/coot-ccp4";
+   std::string coot_ccp4_dir = coot_dir + "/bcoot-ccp4";
 
    // in use (non-testing), coot_dir will typically be ".";
 
-   std::string ready_file    = coot_ccp4_dir + "/.coot-to-lbg-mol-ready";
+   std::string ready_file    = coot_ccp4_dir + "/.bcoot-to-lbg-mol-ready";
 
    struct stat buf;
 
@@ -3892,7 +3893,7 @@ lbg_info_t::get_flev_analysis_files_dir() const {
    std::string coot_dir = "../../build-coot-ubuntu-64bit/src";
    coot_dir = "../../build-lucid/src";
 
-   const char *t_dir = getenv("COOT_LBG_OUT_DIR");
+   const char *t_dir = bcoot_getenv("BCOOT_LBG_OUT_DIR");
    if (t_dir)
       coot_dir = t_dir;
 
@@ -3909,13 +3910,13 @@ lbg_info_t::read_files_from_coot() {
 
    std::string coot_dir = get_flev_analysis_files_dir();
 
-   std::string coot_ccp4_dir = coot_dir + "/coot-ccp4";
+   std::string coot_ccp4_dir = coot_dir + "/bcoot-ccp4";
    // in use (non-testing), coot_dir will typically be ".";
 
-   std::string coot_mdl_file = coot_ccp4_dir + "/.coot-to-lbg-mol";
-   std::string coot_pdb_file = coot_ccp4_dir + "/.coot-to-lbg-pdb";
-   std::string ready_file    = coot_ccp4_dir + "/.coot-to-lbg-mol-ready";
-   std::string sa_file       = coot_dir      + "/coot-tmp-fle-view-solvent-accessibilites.txt";
+   std::string coot_mdl_file = coot_ccp4_dir + "/.bcoot-to-lbg-mol";
+   std::string coot_pdb_file = coot_ccp4_dir + "/.bcoot-to-lbg-pdb";
+   std::string ready_file    = coot_ccp4_dir + "/.bcoot-to-lbg-mol-ready";
+   std::string sa_file       = coot_dir      + "/bcoot-tmp-fle-view-solvent-accessibilites.txt";
 
    std::cout << "trying to read " << coot_pdb_file << " "
 	     << coot_mdl_file << std::endl;
@@ -4458,8 +4459,8 @@ lbg_info_t::import_srs_monomer(const std::string &comp_id) {
 #ifdef HAVE_CCP4SRS
       coot::protein_geometry pg;
 
-      const char *d1 = getenv("COOT_CCP4SRS_DIR"); // we should provide an "installed" dir
-                                                   // if COOT_CCP4SRS_DIR is not set
+      const char *d1 = bcoot_getenv("BCOOT_CCP4SRS_DIR"); // we should provide an "installed" dir
+                                                   // if BCOOT_CCP4SRS_DIR is not set
       std::string srs_dir;
       if (d1)
 	 srs_dir = d1;

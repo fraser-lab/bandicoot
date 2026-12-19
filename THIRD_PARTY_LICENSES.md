@@ -32,7 +32,7 @@ at all — its calls have native replacements — so neither it nor Mesa libGL s
 The following are the GPL-3 parts of the distribution:
 
 - `libcoot-*` shared libraries
-- `coot`, `bcoot`, `bandicoot.inspect`, and the `coot-*` helper executables
+- `bcoot`, `bandicoot.inspect`, and the `coot-*` helper executables
 - `lidia`, `findligand`, `findwaters`, `mmrrcc`, `dynarama`
 - Coot Scheme (`share/coot/scheme/`) and Python (`site-packages/coot/`,
   `site-packages/lidia/`) scripts

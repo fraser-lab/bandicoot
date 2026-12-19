@@ -33,9 +33,9 @@
 # duplicate-class condition is a real (if rare) crash risk, not just noise.
 #
 # The fix mirrors what bundle_pixbuf_loaders.sh already does for the image
-# loaders: ship the modules, rewrite their deps to @rpath, and have coot.in point
+# loaders: ship the modules, rewrite their deps to @rpath, and have bcoot.in point
 # GTK_IM_MODULE_FILE / GTK_PATH at the bundled copies. GIO_MODULE_DIR is set in
-# coot.in for the same reason -- libgio scans $BREW/lib/gio/modules, which is
+# bcoot.in for the same reason -- libgio scans $BREW/lib/gio/modules, which is
 # empty on most Macs but is populated by glib-networking or dconf.
 #
 # Usage:

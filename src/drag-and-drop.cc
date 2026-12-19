@@ -165,7 +165,7 @@ int handle_drag_and_drop_string(const std::string &uri_in) {
 	    }
 	    
 	    
-	    int status = make_directory_maybe("coot-download");
+	    int status = make_directory_maybe("bcoot-download");
 	    if (status == 0) { // OK, we made it (or had it)
 	       std::string url_file_name_file = url;
 
@@ -203,7 +203,7 @@ int handle_drag_and_drop_string(const std::string &uri_in) {
 		     url_file_name_file = url.substr(pos);
 		  }
 		  std::string file_name =
-		     coot::util::append_dir_file("coot-download", url_file_name_file);
+		     coot::util::append_dir_file("bcoot-download", url_file_name_file);
 		  coot_get_url(url.c_str(), file_name.c_str());
 		  handled = handle_drag_and_drop_single_item(file_name);
 	       }

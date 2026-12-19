@@ -10,7 +10,7 @@
 #      forwards every byte to the original stdout and appends a copy to
 #      <session>.stdout.log; the recorder reads that file incrementally and logs
 #      the echoed commands as "command" events. The same lines are what Coot
-#      writes to 0-coot-history.py at exit. (A reader *thread* inside the
+#      writes to 0-bcoot-history.py at exit. (A reader *thread* inside the
 #      process deadlocks: Coot writes to stdout while holding the GIL.)
 #   2. The Python hooks Coot 0.9 already calls (src/graphics-info.cc):
 #      post_set_rotation_centre_script  -- every recentre, including Space /
@@ -43,13 +43,13 @@
 # molecule_to_pdb_string_py, zoom_factor, is_valid_*). The view centre is read
 # through bandicoot_rotation_centre_py(), which exists because the scripting
 # reader echoes: polling it printed three lines per view and wrote the
-# recorder's own reads into the user's 0-coot-history.py. molecule_name still
+# recorder's own reads into the user's 0-bcoot-history.py. molecule_name still
 # echoes, once per molecule slot, and is filtered from the command stream.
 #
 # Start recording (any one of):
 #   BANDICOOT_RECORD=1 bcoot                          environment variable
 #   start_session_recording()                         scripting console
-#   echo 'start_session_recording()' > ~/.coot-preferences/record_sessions.py
+#   echo 'start_session_recording()' > ~/.bcoot-preferences/record_sessions.py
 # Logs go to ./bandicoot-sessions/ in the working directory (override with
 # BANDICOOT_SESSION_DIR).
 #
@@ -604,7 +604,7 @@ class _BsrRecorder:
         setattr(self._main, name, fn)
 
     def _ensure_hooks(self):
-        # A script loaded after us (~/.coot-preferences, ~/.coot.py) may have
+        # A script loaded after us (~/.bcoot-preferences, ~/.bcoot.py) may have
         # replaced a hook. Wrap it again and keep calling it.
         for name, fn in self._hooks.items():
             if getattr(self._main, name, None) is not fn:
@@ -779,7 +779,7 @@ class _BsrRecorder:
         # bandicoot_rotation_centre_py() leaves no trace. rotation_centre_position()
         # is added to the command history and echoed to the console like a user
         # action, so polling the view with it printed three lines per view and
-        # filled the user's 0-coot-history.py with our own reads.
+        # filled the user's 0-bcoot-history.py with our own reads.
         c = self.coot
         if hasattr(c, "bandicoot_rotation_centre_py"):
             try:
@@ -1081,11 +1081,12 @@ class _BsrRecorder:
 
     def _find_backup_dirs(self):
         cands = []
-        env = os.environ.get("COOT_BACKUP_DIR")
+        env = (os.environ.get("BCOOT_BACKUP_DIR") or os.environ.get("COOT_BACKUP_DIR"))
         if env:
             cands.append(env)
-        cands.append(os.path.abspath("coot-backup"))
-        cands.append(os.path.join(os.path.expanduser("~"), "coot-backup"))
+        for name in ("bcoot-backup", "coot-backup"):
+            cands.append(os.path.abspath(name))
+            cands.append(os.path.join(os.path.expanduser("~"), name))
         out = []
         for d in cands:
             d = os.path.abspath(d)
@@ -1562,9 +1563,9 @@ def _bsr_selftest():
     import types
 
     tmp = tempfile.mkdtemp(prefix="bandicoot-session-selftest-")
-    backup_dir = os.path.join(tmp, "coot-backup")
+    backup_dir = os.path.join(tmp, "bcoot-backup")
     os.makedirs(backup_dir)
-    os.environ["COOT_BACKUP_DIR"] = backup_dir
+    os.environ["BCOOT_BACKUP_DIR"] = backup_dir
     log_path = os.path.join(tmp, "session.jsonl")
 
     fake = _BsrFakeCoot()

@@ -622,7 +622,7 @@ on_residue_circles_toolbutton_clicked(GtkToolButton *button, gpointer user_data)
       if (l->is_stand_alone()) { 
 	 // l->read_draw_residues("../../build-coot-ubuntu-64bit/src/coot-tmp-fle-view-residue-info.txt");
 	 std::string f = l->get_flev_analysis_files_dir();
-	 f += "/coot-tmp-fle-view-residue-info.txt";
+	 f += "/bcoot-tmp-fle-view-residue-info.txt";
 	 l->read_draw_residues(f);
       } else {
 	 // normal enterprise, built-in case

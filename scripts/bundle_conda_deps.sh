@@ -79,7 +79,7 @@ TOPLEVEL_LIBS=(
     # up to v0.1.4.1 the interpreter borrowed the WHOLE stdlib from an external
     # conda via PYTHONHOME, so _ssl loaded from conda/lib-dynload/ and resolved
     # OpenSSL from conda/lib/ -- Bandicoot never shipped it. v0.1.4.2 bundled the
-    # stdlib and set PYTHONHOME=$COOT_PREFIX, relocating _ssl next to our lib/,
+    # stdlib and set PYTHONHOME=$BCOOT_PREFIX, relocating _ssl next to our lib/,
     # which had no OpenSSL -- so every SSL-using script has crashed since 0.1.4.2
     # with dyld "Library not loaded: @rpath/libssl.3.dylib" (e.g. get_ebi_pdb()
     # fetching a PDB by accession code). conda's libssl already references
@@ -338,7 +338,7 @@ done
 # a matching conda crashed at Python init with "No module named 'encodings'".
 # Copy the stdlib into $PREFIX/lib/python3.X/ -- alongside Bandicoot's own
 # site-packages, which is already installed there and must NOT be clobbered --
-# so the launcher can set PYTHONHOME=$COOT_PREFIX and the install stands alone.
+# so the launcher can set PYTHONHOME=$BCOOT_PREFIX and the install stands alone.
 echo "==> bundling Python standard library"
 
 PY_STDLIB_SRC=""
@@ -418,7 +418,7 @@ done
 # ---------------------------------------------------------------------------
 # v0.1.4.2: bundle numpy + matplotlib (self-contained PyPI wheels).
 #
-# The launcher sets PYTHONHOME=$COOT_PREFIX, so the embedded interpreter's
+# The launcher sets PYTHONHOME=$BCOOT_PREFIX, so the embedded interpreter's
 # site-packages is $PREFIX/lib/python3.X/site-packages. Two shipped Python
 # features need third-party scientific packages there:
 #   * numpy      -- REQUIRED by the PanDDA map-tiling fix (_fix_ccp4_map in

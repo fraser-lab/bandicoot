@@ -27,11 +27,11 @@
 #
 # if refmac_extra_params is given we use that! Otherwise we check for a 
 # refmac-extra-params.txt file
-# also params given in .coot.py are considered very first, so check is:
+# also params given in .bcoot.py are considered very first, so check is:
 #
 # 1.) whatever is written here
 #
-# 2.) .coot.py (needs to include: global refmac_extra_params)
+# 2.) .bcoot.py (needs to include: global refmac_extra_params)
 #
 # 3.) refmac-extra-params.txt
 #
@@ -326,7 +326,7 @@ def run_refmac_by_filename_inner(pdb_in_filename, pdb_out_filename,
 
     log_file_name_disambiguator = strip_path(file_name_sans_extension(pdb_in_filename))
     # this should be a database filename:
-    refmac_log_file_name = os.path.join(get_directory("coot-refmac"),
+    refmac_log_file_name = os.path.join(get_directory("bcoot-refmac"),
                                         (ccp4i_project_dir if (len(ccp4i_project_dir) > 0) else "") + "refmac-from-coot-" + log_file_name_disambiguator + "-" + str(refmac_count) + ".log")
 
     refmac_count = imol_refmac_count + refmac_count + 1
@@ -678,9 +678,9 @@ def run_refmac_for_phases(imol, mtz_file_name, f_col, sig_f_col):
 
     if os.path.isfile(mtz_file_name):
         if valid_model_molecule_qm(imol):
-            coot_refmac_dir = get_directory("coot-refmac")
+            coot_refmac_dir = get_directory("bcoot-refmac")
             if not coot_refmac_dir:
-                print("Failed to make coot-refmac directory\n")
+                print("Failed to make bcoot-refmac directory\n")
             else:
                 stub = os.path.join(coot_refmac_dir, "refmac-for-phases")
                 pdb_in = stub + ".pdb"

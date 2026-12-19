@@ -944,7 +944,7 @@ double coot::distortion_score(const gsl_vector *v, void *params) {
 
          //std::vector<double> d32_vec(restraints_p->n_threads); time analysis of threads
          //result: on the Mac OSX, threas push() times are usually 2-5 us. But sometimes up
-         // to 3000 us (possibly due to different CPU/context switch).  Setting COOT_N_THREADS
+         // to 3000 us (possibly due to different CPU/context switch).  Setting BCOOT_N_THREADS
          // to 2 from 4 (on a 2-core hyperthreaded machine) reduces the number of large thread
          // push() times considerably.
          //

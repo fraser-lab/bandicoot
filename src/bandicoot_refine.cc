@@ -460,7 +460,7 @@ gboolean bandicoot_action_local_probe_dots(gpointer) {
     // Resolve `probe` and `reduce` next to coot-bin/bcoot — same install
     // tree. Fall back to PATH lookup if either is missing (developer
     // builds without bundling).
-    const char *prefix_env = std::getenv("COOT_PREFIX");
+    const char *prefix_env = std::getenv("BCOOT_PREFIX");
     auto resolve_tool = [&](const char *name) -> std::string {
         if (prefix_env && *prefix_env) {
             std::string p = std::string(prefix_env) + "/bin/" + name;
@@ -494,7 +494,7 @@ gboolean bandicoot_action_local_probe_dots(gpointer) {
     // 1) `reduce -build` adds hydrogens. Without H, probe's default
     //    -Explicit mode finds essentially no contacts. reduce reads
     //    its heteroatom dictionary from REDUCE_HET_DICT (exported by
-    //    coot.in to point at <install>/share/coot/reduce_wwPDB_het_dict.txt).
+    //    bcoot.in to point at <install>/share/coot/reduce_wwPDB_het_dict.txt).
     //    -quiet suppresses chatty stderr; -allalt processes all altLocs.
     std::string why_not;
     int rc = bandicoot_run_to_file({ reduce_path, "-build", "-quiet", "-allalt", pdb_raw },

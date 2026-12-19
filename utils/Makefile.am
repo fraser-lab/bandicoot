@@ -27,7 +27,7 @@ AM_CXXFLAGS = $(COOT_WINDOWS_CFLAGS) \
 
 lib_LTLIBRARIES=libcoot-utils.la
 
-pkginclude_HEADERS = coot-utils.hh coot-fasta.hh dodec.hh win-compat.hh ctpl_stl.h ctpl.h \
+pkginclude_HEADERS = coot-utils.hh bcoot-env.hh coot-fasta.hh dodec.hh win-compat.hh ctpl_stl.h ctpl.h \
 	pir-alignment.hh align-utils.hh split-indices.hh radix.hh logging.hh backward.hpp
 
 pkgincludedir = $(includedir)/coot/utils

@@ -59,7 +59,7 @@ simple_refmac_run(int imol_coords, const std::string &mtz_in_filename) {
    if (is_valid_model_molecule(imol_coords)) {
       short int make_molecules_flag = 1; // not a sub-thread, (so do things
                                          // the normal/old way).
-      std::string refmac_dir = coot::get_directory("coot-refmac");
+      std::string refmac_dir = coot::get_directory("bcoot-refmac");
       std::string pdb_in_filename  = coot::util::append_dir_file(refmac_dir, g.molecules[imol_coords].Refmac_in_name());
       std::string pdb_out_filename = coot::util::append_dir_file(refmac_dir, g.molecules[imol_coords].Refmac_out_name());
       std::string mtz_out_filename = coot::util::append_dir_file(refmac_dir, g.molecules[imol_coords].Refmac_mtz_out_name());

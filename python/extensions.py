@@ -1331,7 +1331,7 @@ if (have_coot_python):
 #      #
 #      def load_tutorial_data_func():
 #        data_dir = False
-#        prefix_dir = os.getenv("COOT_PREFIX")
+#        prefix_dir = os.getenv("BCOOT_PREFIX")
 #        if not prefix_dir:
 #          pkg_data_dir = pkgdatadir()
 #        else:

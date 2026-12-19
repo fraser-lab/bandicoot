@@ -86,8 +86,8 @@
 
 BEGIN_C_DECLS
 
-#define COOT_SCHEME_DIR "COOT_SCHEME_DIR"
-#define COOT_PYTHON_DIR "COOT_PYTHON_DIR"
+#define BCOOT_SCHEME_DIR "BCOOT_SCHEME_DIR"
+#define BCOOT_PYTHON_DIR "BCOOT_PYTHON_DIR"
 
 /* curlew callback action */
 void curlew_dialog_install_extensions(GtkWidget *curlew_dialog, int n_extensions);

@@ -36,7 +36,7 @@ obligation without invoking this offer.
 - **Repository:** <https://github.com/fraser-lab/bandicoot>
 - **This release:** tag `v0.3.0.0`
 - The repository is public; it is the Corresponding Source for the
-  `libcoot-*` libraries and the `coot`/`bcoot`/`coot-*` executables.
+  `libcoot-*` libraries and the `bcoot`/`coot-*` executables.
 
 > Tag every release (`git tag v<version>`) so the exact built commit stays
 > retrievable — §6 requires source that corresponds to *that* binary.

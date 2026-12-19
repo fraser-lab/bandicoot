@@ -73,7 +73,7 @@ def tip_list():
   Distances & Angles. Obviously.""",
  """Esc and Return are keyboard accelerators for Reject/Accept for 
   Refinement and Regularization.""",
- "To disable coot tips: add \"no_coot_tips()\" to your $COOT_HOME/.coot.py file.",
+ "To disable coot tips: add \"no_coot_tips()\" to your ~/.bcoot.py file.",
  "To validate chiral centres use Validate -> Incorrect Chiral Volumes.." 
  ]
 

@@ -54,11 +54,30 @@ or, with `PATH` set:
 	`bcoot`
 
 
+## Upgrading from 0.3.1.6 or earlier
+
+Bandicoot no longer shares names with Coot:
+
+- The launch command is `bcoot`; `coot` is gone.
+- Preferences live in `~/.bcoot-preferences/`. On first start Bandicoot copies
+  the settings it wrote itself from `~/.coot-preferences/`; any other scripts
+  kept there (for example `template_key_bindings.py` or `record_sessions.py`)
+  need to be copied across by hand. `~/.coot.py` is read only when there is no
+  `~/.bcoot.py`.
+- Files written in the working directory are `0-bcoot.state.py`,
+  `0-bcoot-history.py` and `bcoot-backup/`. An older `0-coot.state.py` is still
+  offered when there is no `0-bcoot.state.py`, and backups in `coot-backup/` are
+  still offered for recovery.
+- Environment variables are named `BCOOT_*` (`BCOOT_HOME`, `BCOOT_BACKUP_DIR`,
+  `BCOOT_REFMAC_LIB_DIR`, ...). The `COOT_*` name is used when the `BCOOT_*`
+  one is not set.
+
 ## Uninstall (MacOS and Linux)
 
 Delete the extracted directory. Bandicoot writes its own runtime files
-(`~/0-coot-history.{py,scm}`, `~/coot-backup/`) in the working directory
-you launch from — clean those up if you want a fully clean removal.
+(`0-bcoot-history.py`, `0-bcoot.state.py`, `bcoot-backup/`) in the working
+directory you launch from, and keeps its preferences in `~/.bcoot-preferences/`
+— clean those up if you want a fully clean removal.
 
 `setup.sh` also wrote `~/.local/share/applications/bandicoot.desktop` and, with
 `--add-to-path`, a line ending in `# bandicoot:path-entry` in your shell

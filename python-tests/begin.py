@@ -34,14 +34,14 @@ else:
 
 home = os.getenv('HOME')
 if ((not home) and (os.name == 'nt')):
-    home = os.getenv('COOT_HOME')
+    home = (os.getenv('BCOOT_HOME') or os.getenv('COOT_HOME'))
 if (not home):
     # badness we dont have a home dir
     print "ERROR:: Cannot find a HOME directory"
 
 
 def get_unittest_data_dir():
-    d = os.getenv("COOT_TEST_DATA_DIR")
+    d = (os.getenv("BCOOT_TEST_DATA_DIR") or os.getenv("COOT_TEST_DATA_DIR"))
     if (not d):
         d = os.path.normpath(os.path.join(home, "data", "greg-data"))
     return d
