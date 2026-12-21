@@ -89,7 +89,7 @@ namespace coot {
    //! regenerate is written back out exactly as it came in.
    struct mmcif_document_t {
 
-      //! The retained document. Not const: the write path updates it in place.
+      //! The retained document. Never modified: each write updates a copy.
       gemmi::cif::Document doc;
 
       //! The file it was read from, for diagnostics only -- a molecule can be

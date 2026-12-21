@@ -312,15 +312,15 @@ coot::save_symmetry_coords_with_options(const coot::save_coords_options_t &opts,
 	    const bool as_cif = (opts.format == coot::coord_file_format_t::MMCIF);
 
 	    // Writes through the SAME path as Save Coordinates, so mmCIF goes via
-	    // gemmi and the hydrogens/aniso options are honoured. The parent's
-	    // retained document is passed so the mate keeps the parent's metadata.
-	    int ierr = write_atom_selection_file(asc, file_name, as_cif,
+	    // gemmi and the hydrogens/aniso options are honoured. The mate is the
+	    // parent's model with other atoms, so it keeps the parent's metadata
+	    // and heterogeneity scheme.
+	    coot::model_t mate = coot::with_atoms(graphics_info_t::molecules[imol].model_for_io(), asc);
+	    int ierr = write_atom_selection_file(mate, file_name, as_cif,
 						 mmdb::io::GZM_NONE,
 						 opts.hydrogens,
 						 opts.aniso,
-						 opts.conect,
-						 graphics_info_t::molecules[imol].get_mmcif_document(),
-						 graphics_info_t::molecules[imol].get_heterogeneity_hierarchy());
+						 opts.conect);
 	    status = ierr;
 	    if (ierr) {
 	       // This used to say "WritePDBASCII" whichever branch had run.

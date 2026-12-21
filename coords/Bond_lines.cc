@@ -42,6 +42,7 @@
 
 #include "Bond_lines.h"
 #include "coot-utils/coot-coord-utils.hh"
+#include "coot-utils/heterogeneity-hierarchy.hh"
 
 #include "geometry/protein-donor-acceptors.hh"
 #include "loop-path.hh"
@@ -249,7 +250,8 @@ Bond_lines_container::Bond_lines_container(atom_selection_container_t asc,
 Bond_lines_container::Bond_lines_container(const atom_selection_container_t &SelAtom,
 					   int imol,
 					   Bond_lines_container::bond_representation_type br_type,
-					   bool draw_hydrogens_flag_in) {
+					   bool draw_hydrogens_flag_in,
+					   const std::vector<std::string> &heterogeneity_nodes) {
 
    // std::cout << "Bond_lines_container() for B-factors! @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@" << std::endl;
 
@@ -280,7 +282,7 @@ Bond_lines_container::Bond_lines_container(const atom_selection_container_t &Sel
 	    if (br_type == Bond_lines_container::COLOUR_BY_ALTLOC_MODE) {
 	       // BANDICOOT: "Colour by Alt. Conf.". The altLoc -> index map has to exist
 	       // before any bond is made, because atom_colour() reads it per atom.
-	       set_altloc_colour_index_map(SelAtom);
+	       set_altloc_colour_index_map(SelAtom, heterogeneity_nodes);
 	       construct_from_asc(SelAtom, imol, 0.01, max_dist, coot::COLOUR_BY_ALTLOC, 0, model_number, do_rama_markup);
 	    }
 	 }
@@ -293,10 +295,28 @@ Bond_lines_container::Bond_lines_container(const atom_selection_container_t &Sel
 // molecule's own carbon colour); the remaining labels are numbered 1..n in sorted
 // order, so "A" is always index 1 whatever order the atoms were traversed in.
 void
-Bond_lines_container::set_altloc_colour_index_map(const atom_selection_container_t &asc) {
+Bond_lines_container::set_altloc_colour_index_map(const atom_selection_container_t &asc,
+                                                  const std::vector<std::string> &heterogeneity_nodes) {
 
    altloc_colour_index_map.clear();
    altloc_colour_index_map[""] = 0;
+   heterogeneity_colour_index_map.clear();
+
+   int het_handle = coot::heterogeneity::atom_id_handle(asc.mol);
+   if (! heterogeneity_nodes.empty() && het_handle > 0) {
+      std::map<std::string, int> node_index;
+      for (std::size_t i = 0; i < heterogeneity_nodes.size(); i++)
+         node_index[heterogeneity_nodes[i]] = int(i);
+      for (int i=0; i<asc.n_selected_atoms; i++) {
+         mmdb::Atom *at = asc.atom_selection[i];
+         if (! at) continue;
+         std::map<std::string, int>::const_iterator it =
+            node_index.find(coot::heterogeneity::atom_id(at, het_handle));
+         if (it != node_index.end())
+            heterogeneity_colour_index_map[at] = it->second;
+      }
+      return;
+   }
 
    std::set<std::string> labels;
    for (int i=0; i<asc.n_selected_atoms; i++) {
@@ -322,6 +342,10 @@ int
 Bond_lines_container::altloc_colour_index(mmdb::Atom *at) const {
 
    if (! at) return 0;
+   if (! heterogeneity_colour_index_map.empty()) {
+      std::map<mmdb::Atom *, int>::const_iterator ih = heterogeneity_colour_index_map.find(at);
+      return ih == heterogeneity_colour_index_map.end() ? 0 : ih->second;
+   }
    std::map<std::string, int>::const_iterator it =
       altloc_colour_index_map.find(std::string(at->altLoc));
    if (it == altloc_colour_index_map.end())

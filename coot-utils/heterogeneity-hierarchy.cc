@@ -10,6 +10,7 @@
  */
 
 #include <algorithm>
+#include <functional>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -39,6 +40,11 @@ namespace {
 
    // The only coexistence rule there is so far.
    const std::string rule_not = "NOT";
+
+   // The root of a synthesised scheme, named as the schemes in deposited
+   // files name theirs.
+   const std::string flat_root_id   = "Base";
+   const std::string flat_root_name = "base_state";
 
    // Separator in heterogeneity_ids.
    const char id_list_separator = ',';
@@ -442,9 +448,18 @@ coot::heterogeneity::validate(const hierarchy_t &h, mmdb::Manager *mol) {
       }
    }
 
-   // the logic
+   // the logic: needed only where the tree branches, since a tree with no
+   // alternatives has nothing to exclude
+   bool branches = false;
+   {
+      std::map<std::string, int> n_children;
+      for (const node_t &n : h.nodes)
+         if (! n.is_root() && ++n_children[n.parent.text] > 1)
+            branches = true;
+   }
    if (h.rules.empty()) {
-      problems.push_back("there is no coexistence logic (" + logic + ")");
+      if (branches)
+         problems.push_back("there is no coexistence logic (" + logic + ")");
    } else {
       for (const rule_t &r : h.rules) {
          std::string which = r.id.is_null() ? std::string("a rule") : "rule " + r.id.text;
@@ -595,5 +610,126 @@ coot::heterogeneity::hierarchy_for_model(const mmcif_document_t *doc, mmdb::Mana
       h = hierarchy_t();
    }
    if (problems) *problems = found;
+   if (! h.empty())
+      h.origin = hierarchy_t::origin_t::from_file;
    return h;
+}
+
+coot::heterogeneity::hierarchy_t
+coot::heterogeneity::make_flat(mmdb::Manager *mol) {
+
+   hierarchy_t h;
+   if (! mol) return h;
+
+   std::vector<mmdb::Atom *> atoms = atoms_in_order(mol);
+   std::vector<std::string> alts;
+   for (mmdb::Atom *at : atoms) {
+      std::string alt = at->altLoc;
+      if (! alt.empty() && ! contains(alts, alt))
+         alts.push_back(alt);
+   }
+   std::sort(alts.begin(), alts.end());
+
+   auto value = [] (const std::string &s) { cif_value_t v; v.text = s; return v; };
+   auto null  = [] (char kind) { cif_value_t v; v.null_kind = kind; return v; };
+
+   node_t root;
+   root.id = value(flat_root_id);
+   root.name = value(flat_root_name);
+   root.parent = null('.');
+   root.details = null('?');
+   h.nodes.push_back(root);
+   for (const std::string &alt : alts) {
+      node_t n;
+      n.id = value(alt);
+      n.name = value("alt_conf_" + alt);
+      n.parent = value(flat_root_id);
+      n.details = null('?');
+      h.nodes.push_back(n);
+   }
+
+   // Exclusion is mutual, so each letter need only name the ones after it.
+   for (std::size_t i = 0; i + 1 < alts.size(); i++) {
+      rule_t r;
+      r.id = value(std::to_string(i + 1));
+      r.rule = value(rule_not);
+      r.heterogeneity_id = value(alts[i]);
+      r.ids.assign(alts.begin() + i + 1, alts.end());
+      std::string list;
+      for (const std::string &id : r.ids)
+         list += (list.empty() ? "" : std::string(1, id_list_separator)) + id;
+      r.heterogeneity_ids = value(list);
+      r.description = null('?');
+      h.rules.push_back(r);
+   }
+
+   int handle = register_handle(mol);
+   for (mmdb::Atom *at : atoms) {
+      std::string alt = at->altLoc;
+      at->PutUDData(handle, alt.empty() ? flat_root_id.c_str() : alt.c_str());
+   }
+   return h;
+}
+
+std::vector<std::string>
+coot::heterogeneity::node_order(const hierarchy_t &h) {
+
+   std::vector<std::string> order;
+   std::set<std::string> placed;
+   std::function<void(const std::string &)> visit = [&] (const std::string &id) {
+      if (! placed.insert(id).second) return;
+      order.push_back(id);
+      for (const node_t &n : h.nodes)
+         if (! n.is_root() && ! n.id.is_null() && n.parent.text == id)
+            visit(n.id.text);
+   };
+   for (const node_t &n : h.nodes)
+      if (n.is_root() && ! n.id.is_null())
+         visit(n.id.text);
+   for (const node_t &n : h.nodes)
+      if (! n.id.is_null() && placed.insert(n.id.text).second)
+         order.push_back(n.id.text);
+   return order;
+}
+
+std::set<std::string>
+coot::heterogeneity::visible_nodes(const hierarchy_t &h, const std::string &selected,
+                                   bool include_children) {
+
+   std::set<std::string> all;
+   for (const node_t &n : h.nodes)
+      if (! n.id.is_null()) all.insert(n.id.text);
+   if (selected.empty() || all.find(selected) == all.end())
+      return all;
+
+   std::map<std::string, std::string> parent_of;
+   for (const node_t &n : h.nodes)
+      if (! n.id.is_null() && ! n.is_root())
+         parent_of[n.id.text] = n.parent.text;
+
+   std::set<std::string> shown;
+   // ancestors, guarded against a cycle
+   for (std::string at = selected; ! at.empty() && shown.insert(at).second; ) {
+      std::map<std::string, std::string>::const_iterator it = parent_of.find(at);
+      at = (it == parent_of.end()) ? std::string() : it->second;
+   }
+   if (include_children) {
+      std::vector<std::string> todo(1, selected);
+      std::set<std::string> seen(todo.begin(), todo.end());
+      while (! todo.empty()) {
+         std::string id = todo.back();
+         todo.pop_back();
+         shown.insert(id);
+         for (const auto &pc : parent_of)
+            if (pc.second == id && seen.insert(pc.first).second)
+               todo.push_back(pc.first);
+      }
+   }
+   return shown;
+}
+
+void
+coot::heterogeneity::sync_flat(hierarchy_t &h, mmdb::Manager *mol) {
+   if (h.origin != hierarchy_t::origin_t::synthesised || h.edited) return;
+   h = make_flat(mol);
 }

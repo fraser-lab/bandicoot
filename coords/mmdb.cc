@@ -48,6 +48,7 @@
 #include "coot-utils/read-sm-cif.hh"
 #include "coot-utils/gemmi-write.hh"   // Bandicoot v0.2: the gemmi mmCIF write path
 #include "coot-utils/heterogeneity-hierarchy.hh"
+#include "coot-utils/model-bundle.hh"
 
 
 
@@ -117,18 +118,17 @@ std::ostream& operator<<(std::ostream& s, mmdb::PAtom atom) {
   
 
 int
-write_atom_selection_file(atom_selection_container_t asc,
+write_atom_selection_file(const coot::model_t &model,
 			  const std::string &filename,
 			  bool write_as_cif_flag,
 			  mmdb::byte gz,
 			  bool write_hydrogens,     // optional arg
 			  bool write_aniso_records, // optional arg
-			  bool write_conect_records, // optional arg
-			  const coot::mmcif_document_t *mmcif_doc, // optional arg
-			  const coot::heterogeneity::hierarchy_t *hierarchy // optional arg
+			  bool write_conect_records // optional arg
 			  ) {
 
    int ierr = 0;
+   const atom_selection_container_t &asc = model.atom_sel;
    coot::util::remove_wrong_cis_peptides(asc.mol);
    mmdb::Manager *mol = asc.mol;
    bool mol_needs_deleting = false; // unless mol is reassigned...
@@ -195,7 +195,8 @@ write_atom_selection_file(atom_selection_container_t asc,
       // The gemmi message goes to stdout rather than being plumbed upwards:
       // the dialog says the save failed, the terminal says why.
       std::string gemmi_message;
-      if (coot::write_coords_with_gemmi(mol, filename, mmcif_doc, hierarchy, &gemmi_message)) {
+      coot::model_t to_write = (mol == asc.mol) ? model : coot::with_atoms(model, make_asc(mol));
+      if (coot::write_coords_with_gemmi(to_write, filename, &gemmi_message)) {
          ierr = 0;
       } else {
          // Not "no file was written": the writer can fail after opening the
@@ -215,7 +216,7 @@ write_atom_selection_file(atom_selection_container_t asc,
       // format branch, so that mmCIF honours them too. write_conect_records is
       // PDB-only: CONECT has no mmCIF equivalent.
 
-      if (hierarchy && ! hierarchy->empty())
+      if (model.hierarchy.should_write())
          std::cout << "WARNING:: " << filename << " is written in PDB format, which cannot hold "
                    << "the heterogeneity hierarchy: it is not in the file" << std::endl;
       if (! write_conect_records) {
