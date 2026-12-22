@@ -17,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <map>
+#include <set>
 #include <cctype>
 #include <cmath>
 #include <cstring>
@@ -33,6 +34,7 @@
 #endif
 
 #include "graphics-info.h"
+#include "coot-utils/heterogeneity-hierarchy.hh"
 #include "globjects.h"
 #include "c-interface.h"
 #include "c-interface-gtk-widgets.h"
@@ -688,6 +690,196 @@ bool bandicoot_core_save_coords(const bandicoot_save_coords &request, const std:
                 << " to match the chosen format" << std::endl;
    last_save_directory = coot::util::file_name_directory(file_name);
    return opts.execute(file_name) == 0;
+}
+
+bool bandicoot_core_save_coords_loses_hierarchy(const bandicoot_save_coords &request) {
+   if (! is_valid_model_molecule(request.imol)) return false;
+   if (! graphics_info_t::molecules[request.imol].heterogeneity_hierarchy_is_written()) return false;
+   const auto entries = coot::save_coords_options_t::menu_entries(request.symmetry);
+   if (request.format < 0 || request.format >= int(entries.size())) return false;
+   return entries[request.format].first == coot::coord_file_format_t::PDB;
+}
+
+void bandicoot_wx_sequence_view_changed(int imol);
+
+bandicoot_heterogeneity bandicoot_core_heterogeneity(int imol) {
+   bandicoot_heterogeneity r;
+   if (! is_valid_model_molecule(imol)) return r;
+   molecule_class_info_t &m = graphics_info_t::molecules[imol];
+   std::vector<std::string> order = m.heterogeneity_node_order();
+   std::map<std::string, int> counts = m.heterogeneity_atom_counts();
+   const coot::heterogeneity::hierarchy_t &h = m.get_heterogeneity_hierarchy();
+   r.from_file = h.origin == coot::heterogeneity::hierarchy_t::origin_t::from_file;
+   r.edited = h.edited;
+   r.problems = m.heterogeneity_hierarchy_problems();
+   auto text = [] (const coot::heterogeneity::cif_value_t &v) { return v.is_null() ? std::string() : v.text; };
+   for (std::size_t i = 0; i < order.size(); i++) {
+      for (const coot::heterogeneity::node_t &n : h.nodes) {
+         if (n.id.is_null() || n.id.text != order[i]) continue;
+         bandicoot_het_node bn;
+         bn.id = n.id.text;
+         bn.name = text(n.name);
+         bn.parent = n.is_root() ? std::string() : n.parent.text;
+         bn.details = text(n.details);
+         bn.n_atoms = counts[bn.id];
+         coot::colour_t c = m.heterogeneity_node_colour(int(i));
+         bn.r = c.col[0]; bn.g = c.col[1]; bn.b = c.col[2];
+         r.nodes.push_back(bn);
+         break;
+      }
+   }
+   for (const coot::heterogeneity::rule_t &rule : h.rules) {
+      bandicoot_het_rule br;
+      br.id = text(rule.id);
+      br.rule = text(rule.rule);
+      br.node = text(rule.heterogeneity_id);
+      br.description = text(rule.description);
+      br.nodes = rule.ids;
+      r.rules.push_back(br);
+   }
+   r.selected = m.heterogeneity_selected_node();
+   r.include_children = m.heterogeneity_include_children();
+   r.editing = m.heterogeneity_editing();
+   r.logic_hand_edited = h.logic_hand_edited;
+   r.free_ids = coot::heterogeneity::free_ids(h);
+   return r;
+}
+
+static molecule_class_info_t *het_model(int imol) {
+   return is_valid_model_molecule(imol) ? &graphics_info_t::molecules[imol] : nullptr;
+}
+
+void bandicoot_core_het_edit_begin(int imol) {
+   if (molecule_class_info_t *m = het_model(imol)) m->heterogeneity_edit_begin();
+}
+
+void bandicoot_core_het_edit_end(int imol, bool accept) {
+   if (molecule_class_info_t *m = het_model(imol)) {
+      m->heterogeneity_edit_end(accept);
+      bandicoot_wx_sequence_view_changed(imol);
+   }
+}
+
+std::string bandicoot_core_het_add_child(int imol, const std::string &parent) {
+   molecule_class_info_t *m = het_model(imol);
+   if (! m) return std::string();
+   std::string id = m->heterogeneity_add_child(parent);
+   bandicoot_wx_sequence_view_changed(imol);
+   return id;
+}
+
+bool bandicoot_core_het_connect(int imol, const std::string &parent, const std::string &child,
+                                std::string &why) {
+   molecule_class_info_t *m = het_model(imol);
+   if (! m) return false;
+   bool ok = m->heterogeneity_connect(parent, child, &why);
+   bandicoot_wx_sequence_view_changed(imol);
+   return ok;
+}
+
+bool bandicoot_core_het_erase(int imol, const std::string &id, bool with_children, std::string &why) {
+   molecule_class_info_t *m = het_model(imol);
+   if (! m) return false;
+   bool ok = m->heterogeneity_erase(id, with_children, &why);
+   bandicoot_wx_sequence_view_changed(imol);
+   return ok;
+}
+
+bool bandicoot_core_het_rename(int imol, const std::string &from, const std::string &to,
+                               std::string &why) {
+   molecule_class_info_t *m = het_model(imol);
+   if (! m) return false;
+   bool ok = m->heterogeneity_rename(from, to, &why);
+   bandicoot_wx_sequence_view_changed(imol);
+   return ok;
+}
+
+void bandicoot_core_het_set_node_text(int imol, const std::string &id, const std::string &field,
+                                      const std::string &value) {
+   if (molecule_class_info_t *m = het_model(imol)) m->heterogeneity_set_node_text(id, field, value);
+}
+
+void bandicoot_core_het_set_node_logic(int imol, const std::string &id,
+                                       const std::vector<std::string> &excluded) {
+   if (molecule_class_info_t *m = het_model(imol)) m->heterogeneity_set_node_logic(id, excluded);
+}
+
+static std::function<void(bool)> het_assign_done;
+static coot::atom_spec_t het_assign_spec_1, het_assign_spec_2;   // the range picked
+
+void bandicoot_core_het_assign_begin(int imol, std::function<void(bool picked)> done) {
+   graphics_info_t g;
+   g.clear_pending_picks();
+   graphics_info_t::in_het_assign_define = 1;
+   graphics_info_t::het_assign_imol = imol;
+   het_assign_done = done;
+   g.pick_cursor_maybe();
+   graphics_info_t::pick_pending_flag = 1;
+   std::cout << "Assign to Node: click on 2 atoms (in the same chain)" << std::endl;
+}
+
+void bandicoot_core_het_assign_end() {
+   het_assign_done = nullptr;
+   if (! graphics_info_t::in_het_assign_define) return;
+   graphics_info_t::in_het_assign_define = 0;
+   graphics_info_t::pick_pending_flag = 0;
+   graphics_info_t::normal_cursor();
+}
+
+void bandicoot_wx_het_assign_done(bool picked) {
+   int imol = graphics_info_t::het_assign_imol;
+   if (picked && is_valid_model_molecule(imol)) {
+      // by spec: the model may change before the node is chosen
+      const atom_selection_container_t &asc = graphics_info_t::molecules[imol].atom_sel;
+      int i1 = graphics_info_t::het_assign_atom_index_1, i2 = graphics_info_t::het_assign_atom_index_2;
+      if (i1 >= 0 && i2 >= 0 && i1 < asc.n_selected_atoms && i2 < asc.n_selected_atoms) {
+         het_assign_spec_1 = coot::atom_spec_t(asc.atom_selection[i1]);
+         het_assign_spec_2 = coot::atom_spec_t(asc.atom_selection[i2]);
+      } else {
+         picked = false;
+      }
+   }
+   if (het_assign_done) {
+      std::function<void(bool)> f = het_assign_done;
+      het_assign_done = nullptr;
+      f(picked);
+   }
+}
+
+bool bandicoot_core_het_assign_to(int imol, const std::string &node, std::string &why) {
+   molecule_class_info_t *m = het_model(imol);
+   if (! m) return false;
+   bool ok = m->heterogeneity_assign_range(m->get_atom(het_assign_spec_1), m->get_atom(het_assign_spec_2),
+                                           node, &why);
+   bandicoot_wx_sequence_view_changed(imol);
+   return ok;
+}
+
+void bandicoot_core_set_heterogeneity_selection(int imol, const std::string &node, bool include_children) {
+   if (! is_valid_model_molecule(imol)) return;
+   graphics_info_t::molecules[imol].set_heterogeneity_selection(node, include_children);
+   bandicoot_wx_sequence_view_changed(imol);   // it marks the state's residues
+}
+
+std::vector<std::string> bandicoot_core_alt_confs(int imol) {
+   if (! is_valid_model_molecule(imol)) return std::vector<std::string>();
+   return graphics_info_t::molecules[imol].alt_confs();
+}
+
+void bandicoot_core_alt_conf_view_begin(int imol) {
+   if (! is_valid_model_molecule(imol)) return;
+   graphics_info_t::molecules[imol].alt_conf_view_begin();
+   bandicoot_wx_sequence_view_changed(imol);   // a hierarchy state may have been cleared
+}
+
+void bandicoot_core_set_alt_conf_view(int imol, const std::string &alt_conf, bool alt_confs_only) {
+   if (is_valid_model_molecule(imol))
+      graphics_info_t::molecules[imol].set_alt_conf_view(alt_conf, alt_confs_only);
+}
+
+void bandicoot_core_alt_conf_view_end(int imol) {
+   if (is_valid_model_molecule(imol))
+      graphics_info_t::molecules[imol].alt_conf_view_end();
 }
 
 static bandicoot_save_view save_view;
@@ -1750,6 +1942,7 @@ bandicoot_other_preferences bandicoot_core_other_preferences() {
    p.label_on_recentre = graphics_info_t::label_atom_on_recentre_flag != 0;
    p.clear_labels_on_double_click = graphics_info_t::clear_labels_on_double_click_flag != 0;
    p.nomenclature_errors = graphics_info_t::nomenclature_errors_mode;
+   p.heterogeneity_errors = graphics_info_t::heterogeneity_errors_mode;
    p.symmetry_label_colour.r = graphics_info_t::symmetry_label_colour.red;
    p.symmetry_label_colour.g = graphics_info_t::symmetry_label_colour.green;
    p.symmetry_label_colour.b = graphics_info_t::symmetry_label_colour.blue;
@@ -1792,6 +1985,7 @@ bandicoot_other_preferences bandicoot_core_other_preference_defaults() {
    d.label_on_recentre = default_int(PREFERENCES_LABEL_ON_RECENTRE, 1) != 0;
    d.clear_labels_on_double_click = default_int(PREFERENCES_CLEAR_LABELS_DOUBLE_CLICK, 1) != 0;
    d.nomenclature_errors = default_int(PREFERENCES_NOMENCLATURE_ERRORS, coot::PROMPT);
+   d.heterogeneity_errors = default_int(PREFERENCES_HETEROGENEITY_ERRORS, 0);
    const coot::preference_info_t *sc = preference_default(PREFERENCES_SYMM_LABEL_COLOUR);
    if (sc) {
       d.symmetry_label_colour.r = sc->fvalue1;
@@ -1827,6 +2021,11 @@ void bandicoot_core_set_nomenclature_errors(int mode) {
    if (mode == coot::IGNORE) name = "ignore";
    preferences_internal_change_value_int(PREFERENCES_NOMENCLATURE_ERRORS, mode);
    set_nomenclature_errors_on_read(name);
+}
+
+void bandicoot_core_set_heterogeneity_errors(int mode) {
+   preferences_internal_change_value_int(PREFERENCES_HETEROGENEITY_ERRORS, mode == 1 ? 1 : 0);
+   set_heterogeneity_errors_on_read(mode == 1 ? "load-without" : "prompt");
 }
 
 void bandicoot_core_set_clear_labels_on_double_click(bool on) {
@@ -2190,7 +2389,14 @@ bool bandicoot_wx_validation_report(const std::string &title, const std::string 
 
 bool bandicoot_wx_ask(const std::string &text, std::function<void(bool yes)> on_answer) {
    if (! ui_view.ask) return false;
-   ui_view.ask(text, on_answer);
+   ui_view.ask(text, "Yes", "No", on_answer);
+   return true;
+}
+
+bool bandicoot_wx_ask(const std::string &text, const std::string &yes_label,
+                      const std::string &no_label, std::function<void(bool yes)> on_answer) {
+   if (! ui_view.ask) return false;
+   ui_view.ask(text, yes_label, no_label, on_answer);
    return true;
 }
 
@@ -5191,6 +5397,30 @@ bandicoot_sequence bandicoot_core_sequence(int imol) {
    mmdb::Model *model_p = mol ? mol->GetModel(1) : nullptr;
    if (! model_p) return seq;
    model_p->CalcSecStructure(1);
+
+   // the chosen state's atoms, by node, coloured as Colour by Alt. Conf. colours them
+   std::map<std::string, coot::colour_t> state_colour;
+   std::vector<std::string> state_order;   // tree order, so a residue takes the highest node
+   int het_handle = -1;
+   if (! m.heterogeneity_selected_node().empty()) {
+      std::vector<std::string> order = m.heterogeneity_node_order();
+      std::set<std::string> nodes =
+         coot::heterogeneity::visible_nodes(m.get_heterogeneity_hierarchy(),
+                                            m.heterogeneity_selected_node(),
+                                            m.heterogeneity_include_children());
+      std::set<std::string> ancestors =
+         coot::heterogeneity::visible_nodes(m.get_heterogeneity_hierarchy(),
+                                            m.heterogeneity_selected_node(), false);
+      for (std::size_t i = 0; i < order.size(); i++) {
+         const std::string &id = order[i];
+         if (! nodes.count(id)) continue;
+         if (ancestors.count(id) && id != m.heterogeneity_selected_node()) continue;
+         state_colour[id] = m.heterogeneity_node_colour(int(i));
+         state_order.push_back(id);
+      }
+      het_handle = coot::heterogeneity::atom_id_handle(mol);
+   }
+
    int nchains = model_p->GetNumberOfChains();
    for (int ich=0; ich<nchains; ich++) {
       mmdb::Chain *chain_p = model_p->GetChain(ich);
@@ -5207,6 +5437,23 @@ bandicoot_sequence bandicoot_core_sequence(int imol) {
          std::string one = coot::util::three_letter_to_one_letter_with_specials(sr.res_name);
          sr.letter = one.empty() ? 'X' : one[0];
          secondary_structure_colour(r->SSE, sr);
+         if (het_handle > 0) {
+            std::set<std::string> ids;
+            mmdb::Atom **atoms = nullptr;
+            int n_atoms = 0;
+            r->GetAtomTable(atoms, n_atoms);
+            for (int ia = 0; ia < n_atoms; ia++)
+               if (atoms[ia]) ids.insert(coot::heterogeneity::atom_id(atoms[ia], het_handle));
+            for (const std::string &id : state_order) {
+               if (! ids.count(id)) continue;
+               const coot::colour_t &col = state_colour[id];
+               sr.in_state = true;
+               sr.state_red   = static_cast<unsigned char>(255 * col.col[0]);
+               sr.state_green = static_cast<unsigned char>(255 * col.col[1]);
+               sr.state_blue  = static_cast<unsigned char>(255 * col.col[2]);
+               break;
+            }
+         }
          c.residues.push_back(sr);
       }
       seq.chains.push_back(c);

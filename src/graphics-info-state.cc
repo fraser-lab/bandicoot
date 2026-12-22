@@ -144,7 +144,14 @@ std::map<int, std::string> bundle_models_for_state(const std::string &tarball) {
       if (has_coordinate_extension(plain)) {
          shown = file_name;
          as_cif = coot::is_mmcif_filename(plain);
-         member = std::to_string(i) + "_" + file_name_safe(plain);
+         std::string stored = plain;
+         // A heterogeneity hierarchy to keep needs mmCIF, whatever the name
+         // says; the molecule is restored under its own name regardless.
+         if (! as_cif && ! m.is_from_shelx_ins() && m.heterogeneity_hierarchy_is_written()) {
+            as_cif = true;
+            stored = plain.substr(0, plain.rfind('.')) + ".cif";
+         }
+         member = std::to_string(i) + "_" + file_name_safe(stored);
       } else {
          shown = name;
          member = std::to_string(i) + "_" + file_name_safe(name) + ".cif";

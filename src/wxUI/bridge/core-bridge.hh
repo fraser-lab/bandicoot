@@ -619,6 +619,8 @@ struct bandicoot_other_preferences {
    // nomenclature errors in coordinates being read: 0 auto-correct, 1 ignore,
    // 2 prompt (the values of coot::nomenclature_error_handle_type)
    int nomenclature_errors = 2;
+   // a heterogeneity hierarchy that cannot be used: 0 ask, 1 load without it
+   int heterogeneity_errors = 0;
    bandicoot_rgb symmetry_label_colour;
 };
 bandicoot_other_preferences bandicoot_core_other_preferences();
@@ -648,6 +650,63 @@ void bandicoot_core_set_clipping(float clipping);
 void bandicoot_core_set_crosshairs(bool on);
 void bandicoot_core_set_clear_labels_on_double_click(bool on);
 void bandicoot_core_set_nomenclature_errors(int mode);
+void bandicoot_core_set_heterogeneity_errors(int mode);
+// Would saving with this request lose the model's heterogeneity hierarchy
+// (a PDB file cannot hold one)?
+bool bandicoot_core_save_coords_loses_hierarchy(const bandicoot_save_coords &request);
+
+// Draw > Heterogeneity Hierarchy: a model's heterogeneity scheme.
+struct bandicoot_het_node {
+   std::string id, name, parent, details;  // parent "" for a root
+   int n_atoms = 0;
+   float r = 0, g = 0, b = 0;   // its carbon colour under Colour by Alt. Conf.
+};
+struct bandicoot_het_rule {
+   std::string id, rule, node, description;
+   std::vector<std::string> nodes;  // the nodes the rule names besides node
+};
+struct bandicoot_heterogeneity {
+   bool from_file = false;       // else synthesised from the altLocs
+   bool edited = false;
+   std::vector<std::string> problems;  // why the file's scheme was not used
+   std::vector<bandicoot_het_node> nodes;  // tree order
+   std::vector<bandicoot_het_rule> rules;
+   std::string selected;         // the state shown, "" for all
+   bool include_children = true;
+   bool editing = false;         // in Edit Mode
+   bool logic_hand_edited = false;  // the next tree edit replaces the logic
+   std::vector<std::string> free_ids;  // letters not in use as node ids
+};
+bandicoot_heterogeneity bandicoot_core_heterogeneity(int imol);
+void bandicoot_core_set_heterogeneity_selection(int imol, const std::string &node, bool include_children);
+// Editing the scheme. Edit Mode keeps the scheme as it was, for Cancel.
+// Failures return false with the reason in why.
+void bandicoot_core_het_edit_begin(int imol);
+void bandicoot_core_het_edit_end(int imol, bool accept);
+std::string bandicoot_core_het_add_child(int imol, const std::string &parent);
+bool bandicoot_core_het_connect(int imol, const std::string &parent, const std::string &child,
+                                std::string &why);
+bool bandicoot_core_het_erase(int imol, const std::string &id, bool with_children, std::string &why);
+bool bandicoot_core_het_rename(int imol, const std::string &from, const std::string &to,
+                               std::string &why);
+void bandicoot_core_het_set_node_text(int imol, const std::string &id, const std::string &field,
+                                      const std::string &value);
+// The nodes id may not coexist with, all of them: the rules are rewritten to say so.
+void bandicoot_core_het_set_node_logic(int imol, const std::string &id,
+                                       const std::vector<std::string> &excluded);
+// Assign to Node: the next two atoms picked in imol give a residue range;
+// done(picked) is called when the pick ends, picked false if it was abandoned.
+// Then bandicoot_core_het_assign_to puts the range in a node.
+void bandicoot_core_het_assign_begin(int imol, std::function<void(bool picked)> done);
+void bandicoot_core_het_assign_end();
+bool bandicoot_core_het_assign_to(int imol, const std::string &node, std::string &why);
+// Draw > Toggle Alt. Conf.: begin puts the model in Colour by Alt. Conf. with
+// every atom shown; end goes back to the colouring it had, every atom shown.
+std::vector<std::string> bandicoot_core_alt_confs(int imol);
+void bandicoot_core_alt_conf_view_begin(int imol);
+// alt_conf "" for all of them; alt_confs_only leaves out atoms that have none.
+void bandicoot_core_set_alt_conf_view(int imol, const std::string &alt_conf, bool alt_confs_only);
+void bandicoot_core_alt_conf_view_end(int imol);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues
@@ -657,6 +716,10 @@ struct bandicoot_seq_residue {
    std::string ins_code, res_name;
    char letter;                        // '~' for water
    unsigned char red, green, blue;     // by secondary structure
+   // in the state chosen in the Heterogeneity Hierarchy window (that node,
+   // and its descendants when they are included), in its node's colour
+   bool in_state = false;
+   unsigned char state_red = 0, state_green = 0, state_blue = 0;
 };
 struct bandicoot_seq_chain {
    std::string chain_id;
@@ -799,8 +862,10 @@ struct bandicoot_ui_view {
    std::function<void(const std::vector<std::string> &bonds)> multi_torsion;
    // a yes/no the core waits on (true for yes)
    std::function<bool(const std::string &question)> question;
-   // a yes/no the core does not wait on; the answer goes to on_answer
-   std::function<void(const std::string &question, std::function<void(bool yes)> on_answer)> ask;
+   // a yes/no the core does not wait on, with its button labels; the answer
+   // goes to on_answer
+   std::function<void(const std::string &question, const std::string &yes_label,
+                      const std::string &no_label, std::function<void(bool yes)> on_answer)> ask;
    // molecules to choose among (imol, label), all ticked at first, waiting
    // for the answer: the ticked ones, or none if cancelled
    std::function<std::vector<int>(const std::string &title, const std::string &header,

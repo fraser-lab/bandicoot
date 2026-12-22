@@ -107,6 +107,7 @@ enum {CONTOUR_UP, CONTOUR_DOWN};
 #include "coot-utils/coot-coord-extras.hh"
 #include "coot-utils/xmap-stats.hh"
 #include "coot-utils/atom-tree.hh"
+#include "coot-utils/model-bundle.hh"
 #include "crunch-model.hh"
 
 #include "geometry/protein-geometry.hh"
@@ -445,8 +446,62 @@ class molecule_class_info_t {
    // inline below, where unique_ptr to an incomplete type will not compile.
    // shared_ptr type-erases its deleter at construction -- which happens in
    // gemmi-coords.cc, where the type is complete -- so it is fine here.
-   std::shared_ptr<coot::mmcif_document_t> mmcif_doc;
+   std::shared_ptr<const coot::mmcif_document_t> mmcif_doc;
    // public acces to this is below
+
+   // BANDICOOT: the model's heterogeneity scheme, read from its mmCIF and
+   // written back from here (never passed through from mmcif_doc). When the
+   // file had none that could be used it is a synthesised flat one, and
+   // het_hierarchy_problems says why a file's scheme was not used. Set on
+   // every read, undo included.
+   //
+   // atom_sel, mmcif_doc and het_hierarchy are one coot::model_t held as
+   // three members: model_for_io() assembles it and adopt_model_data() takes
+   // the rest of one in, so reads, writes and copies handle all three.
+   coot::heterogeneity::hierarchy_t het_hierarchy;
+   std::vector<std::string> het_hierarchy_problems;
+   // The state chosen in the Heterogeneity Hierarchy window, "" for all of them.
+   std::string het_selected_node;
+   bool het_include_children = true;
+   // The Toggle Alt. Conf. dialog's choice: the alt conf shown ("" for all of
+   // them), whether atoms with no alt conf are left out, and the bonds type to
+   // go back to when the dialog is done with this model.
+   bool alt_conf_view_active = false;
+   std::string alt_conf_view_shown;
+   bool alt_conf_view_only = false;
+   int alt_conf_view_prior_bonds_type = 0;
+   // The atoms (by the index the bonds carry) that the state or alt conf
+   // chosen for display leaves out.
+   std::set<int> atoms_not_shown();
+   // Leaves the atoms of states and alt confs not shown out of bonds_box.
+   void apply_heterogeneity_visibility();
+   // Brings the scheme up to date with the atoms: a synthesised one is
+   // remade; otherwise atoms with no node are given one.
+   void het_sync();
+   // Edit Mode of the Heterogeneity Hierarchy window: the scheme as it was.
+   struct het_snapshot_t {
+      coot::heterogeneity::hierarchy_t hierarchy;
+      std::map<mmdb::Atom *, std::string> atom_ids;
+      std::string selected;
+      bool changed = false;
+   };
+   std::shared_ptr<het_snapshot_t> het_edit_snapshot;   // shared: molecules are copied
+   void het_redraw();
+   // For a split: the node of the conformer that was split, and whether it
+   // had no altLoc. Read when the new atoms are inserted.
+   std::string het_split_source_node;
+   bool het_split_source_blank = false;
+   mmdb::Residue *het_split_residue = nullptr;
+   // While new conformers go in: their atoms are placed afterwards, not by het_sync().
+   bool het_placing = false;
+   void het_note_split_source(mmdb::Residue *residue, const std::string &altconf);
+   // After new conformers went into residues: put them in nodes. blank_before
+   // are the atoms of those residues that had no altLoc.
+   void het_place_new_conformers(const std::set<mmdb::Residue *> &residues,
+                                 const std::set<mmdb::Atom *> &blank_before);
+   void install_read_model(const coot::model_t &m, const std::string &file_name);
+   // a backup has to keep the hierarchy, so it is mmCIF whenever it is written
+   bool backup_as_mmcif() const;
 
    void unalt_conf_residue_atoms(mmdb::Residue *residue_p);
 
@@ -3111,6 +3166,61 @@ public:        //                      public
    //! close or a re-read would be holding a document for a molecule that no
    //! longer exists. The header browser is the one consumer outside this class.
    const coot::mmcif_document_t *get_mmcif_document() const { return mmcif_doc.get(); }
+
+   //! The model, its document and its heterogeneity scheme, for writing or
+   //! copying. Brings a synthesised scheme up to date with the atoms first.
+   coot::model_t model_for_io();
+   //! Take the document and the scheme of \a m (not its atoms, which the
+   //! install functions take); a null document leaves the current one.
+   void adopt_model_data(const coot::model_t &m);
+
+   const coot::heterogeneity::hierarchy_t &get_heterogeneity_hierarchy() const {
+      return het_hierarchy;
+   }
+   //! Whether a save in mmCIF carries the scheme (see hierarchy_t).
+   bool heterogeneity_hierarchy_is_written() const { return het_hierarchy.should_write(); }
+   //! The scheme's node ids in tree order, a synthesised scheme brought up to
+   //! date first. Colour by Alt. Conf. numbers the nodes in this order.
+   std::vector<std::string> heterogeneity_node_order();
+   //! The carbon colour Colour by Alt. Conf. gives the node at \a index_in_order.
+   coot::colour_t heterogeneity_node_colour(int index_in_order);
+   //! The number of atoms in each node.
+   std::map<std::string, int> heterogeneity_atom_counts();
+   //! Show only the state \a node (its ancestors, and its descendants if
+   //! \a include_children); "" shows every state. Redraws.
+   void set_heterogeneity_selection(const std::string &node, bool include_children);
+   const std::string &heterogeneity_selected_node() const { return het_selected_node; }
+
+   // Toggle Alt. Conf.: begin shows every atom, in Colour by Alt. Conf.; end
+   // shows every atom in the bonds type there was before.
+   void alt_conf_view_begin();
+   void set_alt_conf_view(const std::string &alt_conf, bool alt_confs_only);
+   void alt_conf_view_end();
+   // the model's alt conf labels, sorted, without the blank one
+   std::vector<std::string> alt_confs() const;
+
+   // Editing the scheme (Heterogeneity Hierarchy window). Each
+   // redraws; failures give the reason in why.
+   void heterogeneity_edit_begin();
+   void heterogeneity_edit_end(bool accept);
+   bool heterogeneity_editing() const { return bool(het_edit_snapshot); }
+   std::string heterogeneity_add_child(const std::string &parent);
+   bool heterogeneity_connect(const std::string &parent, const std::string &child, std::string *why);
+   bool heterogeneity_erase(const std::string &id, bool with_children, std::string *why);
+   bool heterogeneity_rename(const std::string &from, const std::string &to, std::string *why);
+   void heterogeneity_set_node_text(const std::string &id, const std::string &field,
+                                    const std::string &value);
+   void heterogeneity_set_node_logic(const std::string &id, const std::vector<std::string> &excluded);
+   // Every atom of the residues of atoms a1 and a2, and of those between them
+   // in their chain, into node; then a logic sweep.
+   bool heterogeneity_assign_range(mmdb::Atom *a1, mmdb::Atom *a2, const std::string &node,
+                                   std::string *why);
+   bool heterogeneity_include_children() const { return het_include_children; }
+   //! Why the scheme of the file last read could not be used; empty if it
+   //! could, or if there was none.
+   const std::vector<std::string> &heterogeneity_hierarchy_problems() const {
+      return het_hierarchy_problems;
+   }
 
 
    // -------- simply print it (at the moment) --------------

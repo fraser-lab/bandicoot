@@ -161,6 +161,10 @@ void save_coordinates_panel(wxWindow *parent, bandicoot_save_coords request) {
    request.format = choice.format;
    request.hydrogens = choice.save_hydrogens;
    request.aniso = choice.save_aniso;
+   if (bandicoot_core_save_coords_loses_hierarchy(request) &&
+       ! confirm(parent, "The PDB format cannot hold the heterogeneity hierarchy. It will be lost "
+                 "from the saved file.", "Save Anyway", "Cancel"))
+      return;
    std::string path = choice.path.utf8_string();
    bool saved;
    {

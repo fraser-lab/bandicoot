@@ -792,6 +792,9 @@ private:
    int  check_if_in_rigid_body_define(GdkEventButton *event);
    int  check_if_in_rot_trans_define(GdkEventButton *event);
    void check_if_in_residue_info_define(GdkEventButton *event);
+   // BANDICOOT: Heterogeneity Hierarchy's Assign to Node: two atom picks
+   // give the residue range that is then put in a node.
+   void check_if_in_het_assign_define(GdkEventButton *event);
    void check_if_in_geometry_range_defines(GdkEventButton *event);
    void check_if_in_pepflip_define(GdkEventButton *event);
    void check_if_in_terminal_residue_define(GdkEventButton *event);
@@ -1885,6 +1888,10 @@ public:
 		       bool mask_water_flag);
 
    static short int in_residue_info_define; // initially 0
+   static short int in_het_assign_define;   // 0, or the pick awaited (1, 2)
+   static int het_assign_imol;
+   static int het_assign_atom_index_1;
+   static int het_assign_atom_index_2;
    static float geometry_vs_map_weight; // actually it's the other way around, isn't it? rename this.
    static float rama_plot_restraint_weight;
    static int rama_n_diffs;
@@ -3960,6 +3967,9 @@ string   static std::string sessionid;
    // what shall we do with nomenclature errors on reading pdb files?
    //
    static coot::nomenclature_error_handle_type nomenclature_errors_mode;
+   // BANDICOOT: a heterogeneity hierarchy that cannot be used: 0 ask whether
+   // to load without it or cancel, 1 load without it
+   static int heterogeneity_errors_mode;
 
    // BANDICOOT v0.2: show the on-load ligand-restraint dialogs, or not.
    //

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 515.12 512">
+  <rect width="512" height="512" fill="none"/>
+  <circle cx="208.58" cy="208.72" r="183.01" fill="#ffff8f" stroke="#000" stroke-miterlimit="10" stroke-width="40"/>
+  <polygon points="402.17 392.3 489.97 361.65 237.51 230.34 372.98 480.59 402.17 392.3" fill="#8c8888" stroke="#000" stroke-miterlimit="10" stroke-width="20"/>
+  <path d="M125.21,191.24h-58.42v-42.66h58.42v-55.33h42.35v55.33h58.42v42.66h-58.42v55.33h-42.35v-55.33Z" fill="#ff0" stroke="#000" stroke-miterlimit="10" stroke-width="8"/>
+  <rect width="512" height="512" fill="none"/>
+</svg>

@@ -33,6 +33,7 @@
 #include "coot-utils/gemmi-header.hh"   // pdb_header_records_from_mmcif -- adjustment (9)
 #include "coot-utils/gemmi-write.hh"    // the production gemmi write path
 #include "coot-utils/mmcif-document.hh" // the retained document
+#include "coot-utils/model-bundle.hh"   // what the writers take
 #include "coot-utils/coot-coord-utils.hh"   // normalise_link_blank_fields()
 #include "coords/mmdb.h"       // write_atom_selection_file -- the PRODUCTION writer
 
@@ -931,7 +932,10 @@ static int write_check(const std::vector<std::string> &files, const std::string 
       }
 
       std::string out = out_dir + "/" + base;
-      if (! coot::write_coords_with_gemmi(mol, out, doc.get(), &msg)) {
+      coot::model_t model = coot::model_from(make_asc(mol), doc);
+      for (const std::string &p : model.hierarchy_problems)
+         printf("    heterogeneity hierarchy not usable: %s\n", p.c_str());
+      if (! coot::write_coords_with_gemmi(model, out, &msg)) {
          printf("    WRITE FAILED: %s\n\n", msg.c_str());
          n_failed++;
          delete mol;
@@ -1142,10 +1146,10 @@ static RoundTripLoad rt_read(const std::string &path) {
 // including remove_wrong_cis_peptides() and the hydrogens/aniso options.
 static bool rt_write(RoundTripLoad &in, const std::string &path, bool as_cif) {
 
-   atom_selection_container_t asc = make_asc(in.mol);
-   int status = write_atom_selection_file(asc, path, as_cif, mmdb::io::GZM_NONE,
+   coot::model_t model = coot::model_from(make_asc(in.mol), in.doc);
+   int status = write_atom_selection_file(model, path, as_cif, mmdb::io::GZM_NONE,
                                           1 /* hydrogens */, 1 /* aniso */,
-                                          0 /* conect */, in.doc.get());
+                                          0 /* conect */);
    return status == 0;
 }
 
