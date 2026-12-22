@@ -861,6 +861,27 @@ void bandicoot_core_set_heterogeneity_selection(int imol, const std::string &nod
    bandicoot_wx_sequence_view_changed(imol);   // it marks the state's residues
 }
 
+std::vector<std::string> bandicoot_core_alt_confs(int imol) {
+   if (! is_valid_model_molecule(imol)) return std::vector<std::string>();
+   return graphics_info_t::molecules[imol].alt_confs();
+}
+
+void bandicoot_core_alt_conf_view_begin(int imol) {
+   if (! is_valid_model_molecule(imol)) return;
+   graphics_info_t::molecules[imol].alt_conf_view_begin();
+   bandicoot_wx_sequence_view_changed(imol);   // a hierarchy state may have been cleared
+}
+
+void bandicoot_core_set_alt_conf_view(int imol, const std::string &alt_conf, bool alt_confs_only) {
+   if (is_valid_model_molecule(imol))
+      graphics_info_t::molecules[imol].set_alt_conf_view(alt_conf, alt_confs_only);
+}
+
+void bandicoot_core_alt_conf_view_end(int imol) {
+   if (is_valid_model_molecule(imol))
+      graphics_info_t::molecules[imol].alt_conf_view_end();
+}
+
 static bandicoot_save_view save_view;
 
 void bandicoot_core_set_save_view(const bandicoot_save_view &view) {

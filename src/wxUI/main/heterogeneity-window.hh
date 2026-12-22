@@ -15,8 +15,10 @@ class wxWindow;
 
 namespace wxui {
 
-// Opens the window, or raises it if it is open.
+// Opens the window, or raises it if it is open. Refused, with a message, while
+// the Toggle Alt. Conf. dialog is open: both choose which atoms are shown.
 void show_heterogeneity_window(wxWindow *parent);
+bool heterogeneity_window_is_open();
 
 } // namespace wxui
 

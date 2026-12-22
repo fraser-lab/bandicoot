@@ -622,6 +622,8 @@ if UI_WX
 	wxUI/main/sequence-view.cc \
 	wxUI/main/heterogeneity-window.hh \
 	wxUI/main/heterogeneity-window.cc \
+	wxUI/main/alt-conf-dialog.hh \
+	wxUI/main/alt-conf-dialog.cc \
 	wxUI/main/file-menu.hh \
 	wxUI/main/file-menu.cc \
 	wxUI/main/calculate-menu.hh \

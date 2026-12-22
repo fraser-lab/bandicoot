@@ -700,6 +700,13 @@ void bandicoot_core_het_set_node_logic(int imol, const std::string &id,
 void bandicoot_core_het_assign_begin(int imol, std::function<void(bool picked)> done);
 void bandicoot_core_het_assign_end();
 bool bandicoot_core_het_assign_to(int imol, const std::string &node, std::string &why);
+// Draw > Toggle Alt. Conf.: begin puts the model in Colour by Alt. Conf. with
+// every atom shown; end goes back to the colouring it had, every atom shown.
+std::vector<std::string> bandicoot_core_alt_confs(int imol);
+void bandicoot_core_alt_conf_view_begin(int imol);
+// alt_conf "" for all of them; alt_confs_only leaves out atoms that have none.
+void bandicoot_core_set_alt_conf_view(int imol, const std::string &alt_conf, bool alt_confs_only);
+void bandicoot_core_alt_conf_view_end(int imol);
 void bandicoot_core_set_label_on_recentre(bool on);
 
 // Sequence View: a model's chains as one-letter sequences, residues

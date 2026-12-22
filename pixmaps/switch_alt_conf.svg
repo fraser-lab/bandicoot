@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <polygon points="90.94 108.67 161.29 163.55 160.73 236.79 89.83 255.15 19.48 200.28 20.04 127.04 90.94 108.67" fill="#999" stroke="#8c8888" stroke-miterlimit="10" stroke-width="20"/>
+  <line x1="161.64" y1="237.6" x2="231.98" y2="292.47" fill="none" stroke="#8c8888" stroke-miterlimit="10" stroke-width="20"/>
+  <g>
+    <path d="M264.22,57.14c-18.05-1.72-41.14-.15-64.76,11.64-16.51,8.25-28.7,19.21-37.49,29.64" fill="none" stroke="#000" stroke-miterlimit="10" stroke-width="10"/>
+    <polygon points="298.59 65.2 254.27 34.81 261.5 57.18 245.67 74.54 298.59 65.2"/>
+    <polygon points="143.25 128.35 153.33 75.57 163.94 96.55 187.41 97.73 143.25 128.35"/>
+  </g>
+  <polygon points="358.72 33.03 281.47 110.28 309.75 215.8 415.27 244.08 492.52 166.83 464.24 61.31 358.72 33.03" fill="#354ba0" stroke="#00006d" stroke-miterlimit="10" stroke-width="20"/>
+  <polyline points="406.02 379.09 328.78 456.34 234.17 401.72 155.83 478.97 233.07 401.72 233.07 292.47 310.32 215.23" fill="none" stroke="#00006d" stroke-miterlimit="10" stroke-width="20"/>
+  <rect width="512" height="512" fill="none"/>
+</svg>

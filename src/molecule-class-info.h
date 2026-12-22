@@ -463,7 +463,17 @@ class molecule_class_info_t {
    // The state chosen in the Heterogeneity Hierarchy window, "" for all of them.
    std::string het_selected_node;
    bool het_include_children = true;
-   // Leaves the atoms of states not shown out of bonds_box.
+   // The Toggle Alt. Conf. dialog's choice: the alt conf shown ("" for all of
+   // them), whether atoms with no alt conf are left out, and the bonds type to
+   // go back to when the dialog is done with this model.
+   bool alt_conf_view_active = false;
+   std::string alt_conf_view_shown;
+   bool alt_conf_view_only = false;
+   int alt_conf_view_prior_bonds_type = 0;
+   // The atoms (by the index the bonds carry) that the state or alt conf
+   // chosen for display leaves out.
+   std::set<int> atoms_not_shown();
+   // Leaves the atoms of states and alt confs not shown out of bonds_box.
    void apply_heterogeneity_visibility();
    // Brings the scheme up to date with the atoms: a synthesised one is
    // remade; otherwise atoms with no node are given one.
@@ -3180,6 +3190,14 @@ public:        //                      public
    //! \a include_children); "" shows every state. Redraws.
    void set_heterogeneity_selection(const std::string &node, bool include_children);
    const std::string &heterogeneity_selected_node() const { return het_selected_node; }
+
+   // Toggle Alt. Conf.: begin shows every atom, in Colour by Alt. Conf.; end
+   // shows every atom in the bonds type there was before.
+   void alt_conf_view_begin();
+   void set_alt_conf_view(const std::string &alt_conf, bool alt_confs_only);
+   void alt_conf_view_end();
+   // the model's alt conf labels, sorted, without the blank one
+   std::vector<std::string> alt_confs() const;
 
    // Editing the scheme (Heterogeneity Hierarchy window). Each
    // redraws; failures give the reason in why.

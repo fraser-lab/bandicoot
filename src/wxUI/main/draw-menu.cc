@@ -1,6 +1,7 @@
 // src/wxUI/main/draw-menu.cc
 
 #include "wxUI/main/draw-menu.hh"
+#include "wxUI/main/alt-conf-dialog.hh"
 #include "wxUI/main/heterogeneity-window.hh"
 #include "wxUI/bridge/core-bridge.hh"
 #include "wxUI/assets/bevel-button.hh"
@@ -987,6 +988,7 @@ const std::map<std::string, std::function<void(wxWindow *)>> &draw_actions() {
       { "on_ncs_ghost_control1_activate",        ncs_ghost_control },
       { "on_stereo1_activate",                   stereo },
       { "BDRAW_HETEROGENEITY",                   show_heterogeneity_window },
+      { "BDRAW_TOGGLE_ALT_CONF",                 show_alt_conf_dialog },
       { "on_simple1_activate",   [](wxWindow *p) { screenshot(p, Shot::Simple); } },
       { "on_povray1_activate",   [](wxWindow *p) { screenshot(p, Shot::Povray); } },
       { "on_raster3d1_activate", [](wxWindow *p) { screenshot(p, Shot::Raster3D); } },

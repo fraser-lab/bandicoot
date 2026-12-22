@@ -8178,6 +8178,50 @@ molecule_class_info_t::set_heterogeneity_selection(const std::string &node, bool
    graphics_info_t::graphics_draw();
 }
 
+std::vector<std::string>
+molecule_class_info_t::alt_confs() const {
+   std::set<std::string> labels;
+   for (int i = 0; atom_sel.mol && i < atom_sel.n_selected_atoms; i++) {
+      std::string alt(atom_sel.atom_selection[i]->altLoc);
+      if (! alt.empty()) labels.insert(alt);
+   }
+   return std::vector<std::string>(labels.begin(), labels.end());
+}
+
+void
+molecule_class_info_t::alt_conf_view_begin() {
+   if (alt_conf_view_active) return;
+   alt_conf_view_active = true;
+   alt_conf_view_shown.clear();
+   alt_conf_view_only = false;
+   alt_conf_view_prior_bonds_type = bonds_box_type;
+   het_selected_node.clear();   // the hierarchy window's choice can outlive it
+   bonds_box_type = coot::COLOUR_BY_ALTLOC_BONDS;
+   make_bonds_type_checked();
+   graphics_info_t::graphics_draw();
+}
+
+void
+molecule_class_info_t::set_alt_conf_view(const std::string &alt_conf, bool alt_confs_only) {
+   if (! alt_conf_view_active) return;
+   if (alt_conf == alt_conf_view_shown && alt_confs_only == alt_conf_view_only) return;
+   alt_conf_view_shown = alt_conf;
+   alt_conf_view_only = alt_confs_only;
+   make_bonds_type_checked();
+   graphics_info_t::graphics_draw();
+}
+
+void
+molecule_class_info_t::alt_conf_view_end() {
+   if (! alt_conf_view_active) return;
+   alt_conf_view_active = false;
+   alt_conf_view_shown.clear();
+   alt_conf_view_only = false;
+   bonds_box_type = alt_conf_view_prior_bonds_type;
+   make_bonds_type_checked();
+   graphics_info_t::graphics_draw();
+}
+
 void
 molecule_class_info_t::het_sync() {
    if (! atom_sel.mol) return;
@@ -8317,6 +8361,14 @@ molecule_class_info_t::heterogeneity_assign_range(mmdb::Atom *a1, mmdb::Atom *a2
       if (why) *why = "residue not found in its chain";
       return false;
    }
+   // A picked atom with an alt conf selects that alt conf: only atoms with
+   // a picked alt conf are assigned, and atoms shared by all conformers stay
+   // where they are. With no alt conf picked, whole residues are assigned.
+   std::set<std::string> alt_confs;
+   for (mmdb::Atom *a : { a1, a2 }) {
+      std::string alt(a->altLoc);
+      if (! alt.empty()) alt_confs.insert(alt);
+   }
    int n_atoms_set = 0;
    for (int k = std::min(k1, k2); k <= std::max(k1, k2); k++) {
       mmdb::Residue *r = chain->GetResidue(k);
@@ -8324,11 +8376,13 @@ molecule_class_info_t::heterogeneity_assign_range(mmdb::Atom *a1, mmdb::Atom *a2
       mmdb::PPAtom atoms = nullptr;
       int na = 0;
       r->GetAtomTable(atoms, na);
-      for (int ia = 0; ia < na; ia++)
-         if (atoms[ia] && ! atoms[ia]->isTer()) {
-            coot::heterogeneity::set_atom_id(atom_sel.mol, atoms[ia], node);
-            n_atoms_set++;
-         }
+      for (int ia = 0; ia < na; ia++) {
+         mmdb::Atom *at = atoms[ia];
+         if (! at || at->isTer()) continue;
+         if (! alt_confs.empty() && ! alt_confs.count(std::string(at->altLoc))) continue;
+         coot::heterogeneity::set_atom_id(atom_sel.mol, at, node);
+         n_atoms_set++;
+      }
    }
    coot::heterogeneity::logic_sweep(het_hierarchy);
    std::cout << "INFO:: Assign to Node: " << n_atoms_set << " atoms of " << (std::abs(k2 - k1) + 1)
@@ -8421,22 +8475,36 @@ namespace {
    }
 }
 
-void
-molecule_class_info_t::apply_heterogeneity_visibility() {
+std::set<int>
+molecule_class_info_t::atoms_not_shown() {
 
-   if (het_selected_node.empty() || ! atom_sel.mol) return;
-   het_sync();
-   std::set<std::string> shown =
-      coot::heterogeneity::visible_nodes(het_hierarchy, het_selected_node, het_include_children);
-   int h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
-   if (h <= 0) return;
-
-   // by the atom index the bonds carry; an atom with no id stays visible
    std::set<int> hidden;
+   if (! atom_sel.mol) return hidden;
+
+   bool by_alt_conf = alt_conf_view_active && (alt_conf_view_only || ! alt_conf_view_shown.empty());
+   std::set<std::string> shown;
+   int h = -1;
+   if (! het_selected_node.empty()) {
+      het_sync();
+      shown = coot::heterogeneity::visible_nodes(het_hierarchy, het_selected_node, het_include_children);
+      h = coot::heterogeneity::atom_id_handle(atom_sel.mol);
+   }
+   if (h <= 0 && ! by_alt_conf) return hidden;
+
    for (int i = 0; i < atom_sel.n_selected_atoms; i++) {
       mmdb::Atom *at = atom_sel.atom_selection[i];
-      std::string id = coot::heterogeneity::atom_id(at, h);
-      if (id.empty() || shown.count(id)) continue;
+      bool hide = false;
+      if (h > 0) {   // an atom with no id stays visible
+         std::string id = coot::heterogeneity::atom_id(at, h);
+         hide = ! id.empty() && ! shown.count(id);
+      }
+      if (by_alt_conf) {
+         std::string alt(at->altLoc);
+         if (alt.empty() ? alt_conf_view_only
+                         : (! alt_conf_view_shown.empty() && alt != alt_conf_view_shown))
+            hide = true;
+      }
+      if (! hide) continue;
       int idx = i;
       if (atom_sel.UDDAtomIndexHandle >= 0) {
          int v = -1;
@@ -8444,6 +8512,13 @@ molecule_class_info_t::apply_heterogeneity_visibility() {
       }
       hidden.insert(idx);
    }
+   return hidden;
+}
+
+void
+molecule_class_info_t::apply_heterogeneity_visibility() {
+
+   std::set<int> hidden = atoms_not_shown();
    if (hidden.empty()) return;
 
    auto is_hidden = [&hidden] (int idx) { return idx >= 0 && hidden.count(idx) > 0; };

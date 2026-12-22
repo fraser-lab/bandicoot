@@ -1,10 +1,12 @@
 // src/wxUI/main/heterogeneity-window.cc
 
 #include "wxUI/main/heterogeneity-window.hh"
+#include "wxUI/main/alt-conf-dialog.hh"
 #include "wxUI/bridge/core-bridge.hh"
 #include "wxUI/assets/bevel-button.hh"
 #include "wxUI/assets/icons.hh"
 #include "wxUI/assets/palette.hh"
+#include "wxUI/dialogs/message.hh"
 #include "wxUI/widgets/molecule-chooser.hh"
 
 #include <wx/choice.h>
@@ -653,7 +655,13 @@ HeterogeneityWindow *HeterogeneityWindow::shown = nullptr;
 
 } // namespace
 
+bool heterogeneity_window_is_open() { return HeterogeneityWindow::shown != nullptr; }
+
 void show_heterogeneity_window(wxWindow *parent) {
+   if (alt_conf_dialog_is_open()) {
+      info(parent, "Toggle Alt. Conf. is open. Please close it before opening Heterogeneity Hierarchy.");
+      return;
+   }
    if (HeterogeneityWindow::shown) {
       HeterogeneityWindow::shown->Raise();
       return;

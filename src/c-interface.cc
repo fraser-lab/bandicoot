@@ -829,17 +829,11 @@ void set_convert_to_v2_atom_names(short int state) {
 
 
 
-<<<<<<< HEAD
 int bandicoot_ligand_name_warnings_state(); // in c-interface-build.cc
 
-// The model was loaded without its heterogeneity hierarchy, which could not
-// be used (the reasons are on stdout). Asked after the read, as nomenclature
-// errors are: keep the model without it, or cancel the load.
-=======
 // The file's heterogeneity hierarchy could not be used (the reasons are on
 // stdout), so the model was loaded with a synthesised flat one. Asked after
 // the read, as nomenclature errors are: keep the model, or cancel the load.
->>>>>>> 94a5c63 (s2-hh - hierarchical heterogeneity UI with altloc display)
 static void unusable_heterogeneity_hierarchy(int imol, const std::string &file_name) {
 
    const char *loaded = "Model loaded with no hierarchical heterogeneity information.";
