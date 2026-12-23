@@ -664,9 +664,11 @@ match_this_residue_and_dictionary(int imol, std::string chain_id, int res_no, st
 
 	    if (dict_2.first) {
 
+	       coot::util::atom_name_tracker_t atom_names(this_residue->chain->GetCoordHierarchy());
 	       coot::dictionary_match_info_t dmi =
 		  dict_1.second.match_to_reference(dict_2.second, this_residue,
 						   output_comp_id, output_comp_id); // placeholder for name
+	       g.molecules[imol].follow_atom_renames(atom_names.update());
 
 	       if (dmi.n_matches > 0) {
 		  dmi.dict.residue_info.comp_id = output_comp_id;

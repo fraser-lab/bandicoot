@@ -542,7 +542,9 @@ molecule_class_info_t::match_ligand_atom_names(const std::string &chain_id, int 
    } else {
       bool match_hydrogens_also = 1;
       coot::graph_match_info_t gm = coot::graph_match(res_mov, res_ref, 0, match_hydrogens_also);
+      coot::util::atom_name_tracker_t atom_names(atom_sel.mol);
       gm.match_names(res_mov);
+      follow_atom_renames(atom_names.update());
       have_unsaved_changes_flag = 1;
       make_bonds_type_checked();
    }

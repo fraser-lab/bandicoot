@@ -1463,6 +1463,48 @@ namespace coot {
       //
       void correct_link_distances(mmdb::Manager *mol);
 
+      // The new names of renamed atoms. All the renames in one of these happened
+      // at once, so names can be swapped.
+      class atom_renames_t {
+         typedef std::pair<std::string, std::string> from_to_t;
+         std::map<std::pair<residue_spec_t, std::string>, std::vector<from_to_t> > renames; // by residue and alt conf
+      public:
+         void add(const residue_spec_t &residue, const std::string &alt_conf,
+                  const std::string &from, const std::string &to);
+         bool empty() const { return renames.empty(); }
+         // These return true if the atom was renamed. The spaces around a name
+         // need not match: they can change when a model is written and reread.
+         bool update(const residue_spec_t &residue, const std::string &alt_conf,
+                     std::string *atom_name) const;
+         bool update(atom_spec_t *atom) const;
+         atom_renames_t inverse() const;
+      };
+
+      // Make one before renaming atoms, call update() after. That makes the LINK
+      // and SHEET records follow their atoms, and returns what was renamed (in
+      // the first model) for whatever else refers to atoms by name.
+      class atom_name_tracker_t {
+         class tracked_atom_t {
+         public:
+            mmdb::Atom *at;
+            std::string name;
+            std::string alt_conf;
+         };
+         class record_t {
+         public:
+            char *atom_name; // an mmdb::AtomName
+            std::vector<mmdb::Atom *> atoms; // several when the record has no alt conf
+         };
+         std::vector<tracked_atom_t> atoms;
+         std::vector<record_t> records;
+         void add_links(mmdb::Model *model_p);
+         void add_sheets(mmdb::Model *model_p);
+         void add_record(mmdb::Residue *residue_p, char *atom_name, const char *alt_loc);
+      public:
+         explicit atom_name_tracker_t(mmdb::Manager *mol);
+         atom_renames_t update();
+      };
+
       // return the number of changed links
       unsigned int change_chain_in_links(mmdb::Model *model_p,
 					 const std::string &from_chain_id,

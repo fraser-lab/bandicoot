@@ -7501,6 +7501,168 @@ coot::util::normalise_link_blank_fields(mmdb::Manager *mol) {
    }
 }
 
+static std::string without_padding(const std::string &s) {
+
+   std::string::size_type b = s.find_first_not_of(' ');
+   if (b == std::string::npos) return "";
+   return s.substr(b, s.find_last_not_of(' ') - b + 1);
+}
+
+void
+coot::util::atom_renames_t::add(const residue_spec_t &residue, const std::string &alt_conf,
+                                const std::string &from, const std::string &to) {
+
+   renames[std::make_pair(residue, alt_conf)].push_back(from_to_t(from, to));
+}
+
+bool
+coot::util::atom_renames_t::update(const residue_spec_t &residue, const std::string &alt_conf,
+                                   std::string *atom_name) const {
+
+   auto it = renames.find(std::make_pair(residue, alt_conf));
+   if (it == renames.end()) return false;
+   for (const from_to_t &r : it->second) {
+      if (r.first == *atom_name) {
+         *atom_name = r.second;
+         return true;
+      }
+   }
+   const std::string name = without_padding(*atom_name);
+   for (const from_to_t &r : it->second) {
+      if (without_padding(r.first) == name) {
+         *atom_name = r.second;
+         return true;
+      }
+   }
+   return false;
+}
+
+bool
+coot::util::atom_renames_t::update(atom_spec_t *atom) const {
+
+   return update(residue_spec_t(*atom), atom->alt_conf, &atom->atom_name);
+}
+
+coot::util::atom_renames_t
+coot::util::atom_renames_t::inverse() const {
+
+   atom_renames_t inv;
+   for (const auto &residue : renames)
+      for (const from_to_t &r : residue.second)
+         inv.renames[residue.first].push_back(from_to_t(r.second, r.first));
+   return inv;
+}
+
+coot::util::atom_name_tracker_t::atom_name_tracker_t(mmdb::Manager *mol) {
+
+   if (! mol) return;
+
+   for (int imod = 1; imod <= mol->GetNumberOfModels(); imod++) {
+      mmdb::Model *model_p = mol->GetModel(imod);
+      if (! model_p) continue;
+      add_links(model_p);
+      add_sheets(model_p);
+      if (imod > 1) continue;
+      for (int ich = 0; ich < model_p->GetNumberOfChains(); ich++) {
+         mmdb::Chain *chain_p = model_p->GetChain(ich);
+         if (! chain_p) continue;
+         for (int ires = 0; ires < chain_p->GetNumberOfResidues(); ires++) {
+            mmdb::Residue *residue_p = chain_p->GetResidue(ires);
+            if (! residue_p) continue;
+            for (int iat = 0; iat < residue_p->GetNumberOfAtoms(); iat++) {
+               mmdb::Atom *at = residue_p->GetAtom(iat);
+               if (! at || at->isTer()) continue;
+               tracked_atom_t t;
+               t.at = at;
+               t.name = at->name;
+               t.alt_conf = at->altLoc;
+               atoms.push_back(t);
+            }
+         }
+      }
+   }
+}
+
+// alt_loc is null for a record that does not have one
+void
+coot::util::atom_name_tracker_t::add_record(mmdb::Residue *residue_p, char *atom_name,
+                                            const char *alt_loc) {
+
+   if (! residue_p) return;
+   record_t record;
+   record.atom_name = atom_name;
+   for (int iat = 0; iat < residue_p->GetNumberOfAtoms(); iat++) {
+      mmdb::Atom *at = residue_p->GetAtom(iat);
+      if (! at || at->isTer()) continue;
+      if (alt_loc) {
+         if (strcmp(at->name, atom_name) == 0 && strcmp(at->altLoc, alt_loc) == 0) {
+            record.atoms.push_back(at);
+            break;
+         }
+      } else {
+         if (without_padding(at->name) == without_padding(atom_name))
+            record.atoms.push_back(at);
+      }
+   }
+   if (! record.atoms.empty())
+      records.push_back(record);
+}
+
+void
+coot::util::atom_name_tracker_t::add_links(mmdb::Model *model_p) {
+
+   auto add_both = [this, model_p] (auto *link) {
+                      if (! link) return;
+                      add_record(model_p->GetResidue(link->chainID1, link->seqNum1, link->insCode1),
+                                 link->atName1, link->aloc1);
+                      add_record(model_p->GetResidue(link->chainID2, link->seqNum2, link->insCode2),
+                                 link->atName2, link->aloc2);
+                   };
+   for (int i = 1; i <= model_p->GetNumberOfLinks(); i++)
+      add_both(model_p->GetLink(i));
+   for (int i = 1; i <= model_p->GetNumberOfLinkRs(); i++)
+      add_both(model_p->GetLinkR(i));
+}
+
+// the atoms that register each strand with the previous one
+void
+coot::util::atom_name_tracker_t::add_sheets(mmdb::Model *model_p) {
+
+   for (int i = 1; i <= model_p->GetNumberOfSheets(); i++) {
+      mmdb::Sheet *sheet_p = model_p->GetSheet(i);
+      if (! sheet_p) continue;
+      for (int j = 0; j < sheet_p->nStrands; j++) {
+         mmdb::Strand *s = sheet_p->strand[j];
+         if (! s) continue;
+         if (s->curAtom[0])
+            add_record(model_p->GetResidue(s->curChainID, s->curResSeq, s->curICode), s->curAtom, 0);
+         if (s->prevAtom[0])
+            add_record(model_p->GetResidue(s->prevChainID, s->prevResSeq, s->prevICode), s->prevAtom, 0);
+      }
+   }
+}
+
+coot::util::atom_renames_t
+coot::util::atom_name_tracker_t::update() {
+
+   atom_renames_t r;
+   for (const tracked_atom_t &t : atoms) {
+      if (t.name == t.at->name) continue;
+      r.add(residue_spec_t(t.at->residue), t.alt_conf, t.name, t.at->name);
+   }
+
+   for (const record_t &record : records) {
+      const char *name = record.atoms[0]->name;
+      bool all_agree = true;
+      for (mmdb::Atom *at : record.atoms)
+         if (strcmp(at->name, name) != 0)
+            all_agree = false;
+      if (all_agree && without_padding(name) != without_padding(record.atom_name))
+         strcpy(record.atom_name, name); // both are mmdb::AtomName
+   }
+   return r;
+}
+
 // return the number of changed links
 unsigned int
 coot::util::change_chain_in_links(mmdb::Model *model_p,

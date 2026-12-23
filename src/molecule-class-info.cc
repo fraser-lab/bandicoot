@@ -7480,6 +7480,7 @@ molecule_class_info_t::make_backup() { // changes history details
             save_history_file_name(backup_file_name);
             if (history_index == max_history_index)
                max_history_index++;
+            backup_atom_renames();
             history_index++;
          }
       } else {
@@ -7622,6 +7623,85 @@ molecule_class_info_t::restore_from_backup(int history_offset,
 //
 // initially it should be greyed out (insensitive).
 
+void
+molecule_class_info_t::update_atom_names_in_specs(const coot::util::atom_renames_t &renames) {
+
+   for (coot::atom_spec_t &spec : fixed_atom_specs)
+      renames.update(&spec);
+   extra_restraints.update_atom_names(renames);
+}
+
+void
+molecule_class_info_t::follow_atom_renames(const coot::util::atom_renames_t &renames) {
+
+   if (renames.empty()) return;
+   atom_renames_pending.push_back(renames);
+   update_atom_names_in_specs(renames);
+}
+
+// Names in a reread model can have different spaces around them. Atoms are
+// looked up by the exact name, so give the specs the names in the model.
+void
+molecule_class_info_t::match_atom_name_padding_in_specs() {
+
+   if (fixed_atom_specs.empty() && ! extra_restraints.has_restraints()) return;
+   mmdb::Model *model_p = atom_sel.mol ? atom_sel.mol->GetModel(1) : 0;
+   if (! model_p) return;
+
+   coot::util::atom_renames_t names;
+   for (int ich=0; ich<model_p->GetNumberOfChains(); ich++) {
+      mmdb::Chain *chain_p = model_p->GetChain(ich);
+      for (int ires=0; ires<chain_p->GetNumberOfResidues(); ires++) {
+         mmdb::Residue *residue_p = chain_p->GetResidue(ires);
+         if (! residue_p) continue;
+         for (int iat=0; iat<residue_p->GetNumberOfAtoms(); iat++) {
+            mmdb::Atom *at = residue_p->GetAtom(iat);
+            if (at && ! at->isTer())
+               names.add(coot::residue_spec_t(residue_p), at->altLoc, at->name, at->name);
+         }
+      }
+   }
+   update_atom_names_in_specs(names);
+}
+
+// call this when backup history_index has been written, before moving on from it
+void
+molecule_class_info_t::backup_atom_renames() {
+
+   atom_renames_history.erase(atom_renames_history.upper_bound(history_index),
+                              atom_renames_history.end());
+   if (atom_renames_pending.empty()) return;
+   std::vector<coot::util::atom_renames_t> &v = atom_renames_history[history_index];
+   v.insert(v.end(), atom_renames_pending.begin(), atom_renames_pending.end());
+   atom_renames_pending.clear();
+}
+
+void
+molecule_class_info_t::restore_atom_renames(int history_index_from, int history_index_to) {
+
+   auto undo = [this] (const std::vector<coot::util::atom_renames_t> &v) {
+                  for (auto it = v.rbegin(); it != v.rend(); ++it)
+                     update_atom_names_in_specs(it->inverse());
+               };
+
+   undo(atom_renames_pending);
+   atom_renames_pending.clear();
+   for (int i=history_index_from; i>history_index_to; i--) {
+      auto it = atom_renames_history.find(i);
+      if (it != atom_renames_history.end())
+         undo(it->second);
+   }
+   for (int i=history_index_from+1; i<=history_index_to; i++) {
+      auto it = atom_renames_history.find(i);
+      if (it != atom_renames_history.end())
+         for (const auto &renames : it->second)
+            update_atom_names_in_specs(renames);
+   }
+   match_atom_name_padding_in_specs();
+   update_fixed_atom_positions();
+   update_extra_restraints_representation();
+}
+
 // restore from (next) backup
 int
 molecule_class_info_t::apply_undo(const std::string &cwd) {
@@ -7633,6 +7713,7 @@ molecule_class_info_t::apply_undo(const std::string &cwd) {
 
    if (history_index > 0) {
       int offset = -1;
+      int history_index_from = history_index;
       if (history_index == max_history_index) {
          make_backup(); // increments history_index
          offset--;
@@ -7640,6 +7721,7 @@ molecule_class_info_t::apply_undo(const std::string &cwd) {
       state = 1;
       restore_from_backup(offset, cwd);
       history_index += offset;
+      restore_atom_renames(history_index_from, history_index);
 
       // So that we don't get asked to save the molecule on exist when
       // we have reverted all our modifications:
@@ -7669,6 +7751,7 @@ molecule_class_info_t::apply_redo(const std::string &cwd) {
       if (int(history_filename_vec.size()) > (history_index + 1)) {
          restore_from_backup(+1, cwd);
          history_index++;
+         restore_atom_renames(history_index-1, history_index);
          state = 1;
          have_unsaved_changes_flag = 1;
       } else {

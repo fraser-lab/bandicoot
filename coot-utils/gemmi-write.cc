@@ -14,6 +14,7 @@
 #include "heterogeneity-hierarchy.hh"
 #include "model-bundle.hh"
 
+#include <cstring>
 #include <gemmi/mmdb.hpp>       // copy_from_mmdb
 #include <gemmi/to_mmcif.hpp>   // update_mmcif_block, make_mmcif_document
 #include <gemmi/to_cif.hpp>     // write_cif_to_stream
@@ -228,6 +229,130 @@ static void augment_atom_type(const gemmi::Structure &st, gemmi::cif::Block &blo
 }
 
 
+// The atoms of a residue that has a renamed atom: the name each had in the file
+// it was read from, and its name now. Keyed by the author's residue identity.
+struct atom_renaming_t { std::string alt_loc, from, to; };
+typedef std::map<std::string, std::vector<atom_renaming_t> > atom_renamings_t;
+
+static std::string trimmed_name(const std::string &s) {
+   size_t b = s.find_first_not_of(' ');
+   size_t e = s.find_last_not_of(' ');
+   return b == std::string::npos ? std::string() : s.substr(b, e - b + 1);
+}
+
+static std::string renaming_key(const std::string &model_num, const std::string &chain_id,
+                                const std::string &res_no, const std::string &ins_code) {
+   return model_num + "|" + chain_id + "|" + res_no + "|" + ins_code;
+}
+
+// mmdb keeps the atom name twice, and a rename sets only name: label_atom_id
+// is still the name that was read, or blank for an atom that was not read.
+static void note_renamings(const std::string &model_num, mmdb::Residue *res,
+                           atom_renamings_t *renamings) {
+
+   std::vector<atom_renaming_t> v;
+   bool renamed = false;
+   for (int iat = 0; iat < res->GetNumberOfAtoms(); iat++) {
+      mmdb::Atom *at = res->GetAtom(iat);
+      if (! at || at->isTer()) continue;
+      atom_renaming_t r;
+      r.alt_loc = trimmed_name(at->altLoc);
+      r.from = trimmed_name(at->label_atom_id);
+      r.to   = trimmed_name(at->name);
+      if (! r.from.empty() && r.from != r.to) renamed = true;
+      v.push_back(r);
+   }
+   if (renamed)
+      (*renamings)[renaming_key(model_num, res->GetChainID(), std::to_string(res->GetSeqNum()),
+                                trimmed_name(res->GetInsCode()))] = v;
+}
+
+// The name in the file of the atom that is now called name. Blank for a new
+// atom that has taken the name of a renamed one.
+static std::string name_as_read(const std::vector<atom_renaming_t> &residue,
+                                const std::string &alt_loc, const std::string &name) {
+
+   bool name_was_taken = false;
+   for (const atom_renaming_t &r : residue) {
+      if (r.alt_loc != alt_loc) continue;
+      if (r.to == name && ! r.from.empty()) return r.from;
+      if (r.from == name) name_was_taken = true;
+   }
+   return name_was_taken ? std::string() : name;
+}
+
+// The columns of a category that identify one atom
+struct atom_columns_t {
+   std::string category, chain_id, res_no, ins_code, alt_loc, label_name, auth_name;
+};
+
+// These categories are passed through as they were read, so the atoms they name
+// have to follow the atoms that were renamed since.
+static void rename_atoms_in_category(const atom_renamings_t &renamings, const std::string &model_num,
+                                     const atom_columns_t &c, gemmi::cif::Block &block) {
+
+   if (! block.find_mmcif_category(c.category + ".").ok()) return;
+
+   // a column that has no name here is one the category does not have
+   auto optional = [] (const std::string &tag) { return "?" + (tag.empty() ? "no_such_item" : tag); };
+   gemmi::cif::Table tab = block.find(c.category + ".",
+                                      { c.chain_id, c.res_no, optional(c.ins_code), optional(c.alt_loc),
+                                        optional(c.label_name), optional(c.auth_name) });
+   if (! tab.ok()) {
+      std::cout << "WARNING:: " << c.category << " has no " << c.chain_id << " and " << c.res_no
+                << ": it keeps the old names of renamed atoms" << std::endl;
+      return;
+   }
+   for (auto row : tab) {
+      atom_renamings_t::const_iterator it =
+         renamings.find(renaming_key(model_num, row.str(0), row.str(1), row.has(2) ? row.str(2) : ""));
+      if (it == renamings.end()) continue;
+      const std::string alt_loc = row.has(3) ? row.str(3) : "";
+      std::string from = row.has(4) ? row.str(4) : "";
+      if (from.empty() && row.has(5)) from = row.str(5);
+      if (from.empty()) continue;
+      // the atom with the row's alt conf; failing that, the name must have
+      // changed in the same way in every alt conf
+      std::string exact;
+      std::set<std::string> any;
+      for (const atom_renaming_t &r : it->second) {
+         if (r.from != from) continue;
+         if (r.alt_loc == alt_loc) exact = r.to;
+         any.insert(r.to);
+      }
+      std::string to = exact;
+      if (to.empty() && alt_loc.empty() && any.size() == 1) to = *any.begin();
+      if (to.empty() || to == from) continue;
+      for (int i : { 4, 5 })
+         if (row.has(i) && row.str(i) == from) row[i] = gemmi::cif::quote(to);
+      std::cout << "INFO:: " << c.category << ": " << row.str(0) << "/" << row.str(1) << " atom " << from
+                << " is now " << to << std::endl;
+   }
+}
+
+static void rename_atoms_in_categories(const atom_renamings_t &renamings, const std::string &model_num,
+                                       gemmi::cif::Block &block) {
+
+   if (renamings.empty()) return;
+
+   std::vector<atom_columns_t> columns;
+   for (const std::string p : { "ptnr1_", "ptnr2_" })
+      columns.push_back({ "_struct_conn", p + "auth_asym_id", p + "auth_seq_id",
+                          "pdbx_" + p + "PDB_ins_code", "pdbx_" + p + "label_alt_id",
+                          p + "label_atom_id", p + "auth_atom_id" });
+   for (const std::string p : { "ptnr1_", "ptnr2_", "ptnr3_" })
+      columns.push_back({ "_pdbx_struct_conn_angle", p + "auth_asym_id", p + "auth_seq_id",
+                          p + "PDB_ins_code", p + "label_alt_id",
+                          p + "label_atom_id", p + "auth_atom_id" });
+   for (const std::string p : { "range_1_", "range_2_" })
+      columns.push_back({ "_pdbx_struct_sheet_hbond", p + "auth_asym_id", p + "auth_seq_id",
+                          p + "PDB_ins_code", "",
+                          p + "label_atom_id", p + "auth_atom_id" });
+   for (const atom_columns_t &c : columns)
+      rename_atoms_in_category(renamings, model_num, c, block);
+}
+
+
 // Put back any non-standard _atom_site column harvested at read time.
 //
 // update_mmcif_block() rebuilds _atom_site from the model, so it emits only the
@@ -240,6 +365,7 @@ static void augment_atom_type(const gemmi::Structure &st, gemmi::cif::Block &blo
 // behaviour as label_*: a newly built or renumbered atom has no heterogeneity
 // id, and inventing one would be worse than leaving it null.
 static void restore_atom_extra_columns(const coot::mmcif_document_t *doc,
+                                       const atom_renamings_t &renamings,
                                        gemmi::cif::Block &block) {
 
    if (! doc || doc->atom_extra_columns.empty()) return;
@@ -270,13 +396,22 @@ static void restore_atom_extra_columns(const coot::mmcif_document_t *doc,
       for (size_t r = 0; r < nrows; r++) {
          for (size_t c = 0; c < width; c++)
             rebuilt.push_back(loop.val(r, c));
-         std::string key = coot::mmcif_document_t::atom_extra_key(
-            c_model >= 0 ? gemmi::cif::as_string(loop.val(r, (size_t) c_model)) : "1",
-            gemmi::cif::as_string(loop.val(r, (size_t) c_chain)),
-            gemmi::cif::as_string(loop.val(r, (size_t) c_seq)),
-            c_ic  >= 0 ? gemmi::cif::as_string(loop.val(r, (size_t) c_ic))  : "",
-            gemmi::cif::as_string(loop.val(r, (size_t) c_name)),
-            c_alt >= 0 ? gemmi::cif::as_string(loop.val(r, (size_t) c_alt)) : "");
+         const std::string model_num =
+            c_model >= 0 ? gemmi::cif::as_string(loop.val(r, (size_t) c_model)) : "1";
+         const std::string chain_id = gemmi::cif::as_string(loop.val(r, (size_t) c_chain));
+         const std::string res_no   = gemmi::cif::as_string(loop.val(r, (size_t) c_seq));
+         const std::string ins_code =
+            c_ic  >= 0 ? gemmi::cif::as_string(loop.val(r, (size_t) c_ic))  : "";
+         const std::string alt_loc =
+            c_alt >= 0 ? gemmi::cif::as_string(loop.val(r, (size_t) c_alt)) : "";
+         std::string name = gemmi::cif::as_string(loop.val(r, (size_t) c_name));
+         // the values are stored under the names that were read
+         atom_renamings_t::const_iterator it =
+            renamings.find(renaming_key(model_num, chain_id, res_no, ins_code));
+         if (it != renamings.end())
+            name = name_as_read(it->second, alt_loc, name);
+         std::string key = coot::mmcif_document_t::atom_extra_key(model_num, chain_id, res_no,
+                                                                  ins_code, name, alt_loc);
          std::map<std::string, std::string>::const_iterator v = col->second.find(key);
          // An EMPTY value must never be written: gemmi emits nothing for it and
          // the row comes out a token short, silently corrupting the loop. Any
@@ -558,6 +693,8 @@ coot::write_coords_with_gemmi(const coot::model_t &model,
       // no anisotropy at all and _atom_site_anisotrop would be dropped from
       // every mmCIF we write.
       std::vector<mmdb::Atom *> retagged;
+      std::vector<std::pair<mmdb::Atom *, std::string> > relabelled;
+      atom_renamings_t renamings;
       for (int imod = 1; imod <= mol->GetNumberOfModels(); imod++) {
          mmdb::Model *model = mol->GetModel(imod);
          if (! model) continue;
@@ -567,9 +704,16 @@ coot::write_coords_with_gemmi(const coot::model_t &model,
             for (int ires = 0; ires < chain->GetNumberOfResidues(); ires++) {
                mmdb::Residue *res = chain->GetResidue(ires);
                if (! res) continue;
+               note_renamings(std::to_string(model->GetSerNum()), res, &renamings);
                for (int iat = 0; iat < res->GetNumberOfAtoms(); iat++) {
                   mmdb::Atom *at = res->GetAtom(iat);
                   if (! at || at->isTer()) continue;
+                  // mmdb keeps the atom name twice. Renaming or building an
+                  // atom sets only name; copy_from_mmdb reads label_atom_id.
+                  if (std::strcmp(at->label_atom_id, at->name) != 0) {
+                     relabelled.push_back(std::make_pair(at, std::string(at->label_atom_id)));
+                     std::strcpy(at->label_atom_id, at->name);
+                  }
                   if ((at->WhatIsSet & mmdb::ASET_Anis_tFac) &&
                       ! (at->WhatIsSet & mmdb::ASET_Anis_tFSigma)) {
                      at->WhatIsSet |= mmdb::ASET_Anis_tFSigma;
@@ -586,6 +730,10 @@ coot::write_coords_with_gemmi(const coot::model_t &model,
       // flag would gain a SIGUIJ record on the next PDB save.
       for (mmdb::Atom *at : retagged)
          at->WhatIsSet &= ~mmdb::ASET_Anis_tFSigma;
+      // and label_atom_id: the next write needs the names that were read, as
+      // the retained document still has them
+      for (const auto &r : relabelled)
+         std::strcpy(r.first->label_atom_id, r.second.c_str());
 
       // (W1) Trim mmdb's atom-name padding.
       //
@@ -745,7 +893,9 @@ coot::write_coords_with_gemmi(const coot::model_t &model,
 
          gemmi::update_mmcif_block(st, block, groups);
          augment_atom_type(st, block);
-         restore_atom_extra_columns(doc, block);
+         if (mol->GetModel(1))
+            rename_atoms_in_categories(renamings, std::to_string(mol->GetModel(1)->GetSerNum()), block);
+         restore_atom_extra_columns(doc, renamings, block);
          if (! write_heterogeneity(mol, hierarchy, block, message))
             return false;
          restore_anisotrop_columns(doc, block);

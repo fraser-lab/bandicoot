@@ -577,8 +577,11 @@ molecule_class_info_t::set_atom_string_attribute(std::string chain_id, int resno
       atom_sel.mol->GetSelIndex(SelectionHandle, SelAtoms, nSelAtoms);
       if (nSelAtoms > 0) {
          mmdb::Atom *at = SelAtoms[0];
-         if (attribute_name == "atom-name")
+         if (attribute_name == "atom-name") {
+            coot::util::atom_name_tracker_t atom_names(atom_sel.mol);
             at->SetAtomName((char *)val_str.c_str());
+            follow_atom_renames(atom_names.update());
+         }
          if (attribute_name == "alt-conf") {
             strncpy(at->altLoc, val_str.c_str(), 2);
          }
@@ -603,6 +606,7 @@ molecule_class_info_t::set_atom_attributes(const std::vector<coot::atom_attribut
    if (has_model()) {
       if (v.size() > 0) {
          make_backup();
+         coot::util::atom_name_tracker_t atom_names(atom_sel.mol);
          for (unsigned int iv=0; iv<v.size(); iv++) {
             int SelectionHandle = atom_sel.mol->NewSelection();
             atom_sel.mol->SelectAtoms(SelectionHandle, 0,
@@ -655,6 +659,7 @@ molecule_class_info_t::set_atom_attributes(const std::vector<coot::atom_attribut
             }
             atom_sel.mol->DeleteSelection(SelectionHandle);
          }
+         follow_atom_renames(atom_names.update());
          have_unsaved_changes_flag = 1;
          atom_sel.mol->FinishStructEdit();
          make_bonds_type_checked(); // calls update_ghosts()
@@ -8252,7 +8257,9 @@ molecule_class_info_t::fix_nomenclature_errors(coot::protein_geometry *geom_p) {
    if (atom_sel.n_selected_atoms > 0) {
       make_backup();
       coot::nomenclature n(atom_sel.mol);
+      coot::util::atom_name_tracker_t atom_names(atom_sel.mol);
       r = n.fix(geom_p);
+      follow_atom_renames(atom_names.update());
       have_unsaved_changes_flag = 1;
    }
    return r;

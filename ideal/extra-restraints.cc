@@ -130,6 +130,38 @@ coot::extra_restraints_t::read_refmac_extra_restraints(const std::string &file_n
 }
 
 void
+coot::extra_restraints_t::update_atom_names(const util::atom_renames_t &renames) {
+
+   for (auto &r : bond_restraints) {
+      renames.update(&r.atom_1);
+      renames.update(&r.atom_2);
+   }
+   for (auto &r : geman_mcclure_restraints) {
+      renames.update(&r.atom_1);
+      renames.update(&r.atom_2);
+   }
+   for (auto &r : angle_restraints) {
+      renames.update(&r.atom_1);
+      renames.update(&r.atom_2);
+      renames.update(&r.atom_3);
+   }
+   for (auto &r : torsion_restraints) {
+      renames.update(&r.atom_1);
+      renames.update(&r.atom_2);
+      renames.update(&r.atom_3);
+      renames.update(&r.atom_4);
+   }
+   for (auto &r : start_pos_restraints)
+      renames.update(&r.atom_1);
+   for (auto &r : target_position_restraints)
+      renames.update(&r.atom_spec);
+   for (auto &r : parallel_plane_restraints)
+      for (parallel_plane_atoms_t *plane : { &r.plane_1_atoms, &r.plane_2_atoms })
+         for (std::string &atom_name : plane->atom_names)
+            renames.update(plane->res_spec, plane->alt_conf, &atom_name);
+}
+
+void
 coot::extra_restraints_t::delete_restraints_for_residue(const residue_spec_t &rs) {
 
    bond_restraints.erase(std::remove(bond_restraints.begin(), bond_restraints.end(), rs), bond_restraints.end());

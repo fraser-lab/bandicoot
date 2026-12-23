@@ -212,6 +212,10 @@ namespace coot {
       }
 
       void delete_restraints_for_residue(const residue_spec_t &rs);
+
+      // make the restraints follow atoms that were renamed
+      void update_atom_names(const util::atom_renames_t &renames);
+
       // updates restraint on atom if it can, else adds
       void add_start_pos_restraint(const atom_spec_t &atom_1_in, double esd_in) {
 	 bool already_exists = false;

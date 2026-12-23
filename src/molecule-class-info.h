@@ -363,6 +363,17 @@ class molecule_class_info_t {
    std::string save_time_string;
    void restore_from_backup(int history_offset, const std::string &cwd);
 
+   // The backups hold the model only, so undo and redo use these for the fixed
+   // atoms and the extra restraints: the atoms renamed between backup i-1 and
+   // backup i, by i, and those renamed since the last backup was written or
+   // restored (a rename need not have made a backup).
+   std::map<int, std::vector<coot::util::atom_renames_t> > atom_renames_history;
+   std::vector<coot::util::atom_renames_t> atom_renames_pending;
+   void backup_atom_renames();
+   void restore_atom_renames(int history_index_from, int history_index_to);
+   void match_atom_name_padding_in_specs();
+   void update_atom_names_in_specs(const coot::util::atom_renames_t &renames);
+
    void set_initial_contour_level(); // tinker with the class data.
 				     // Must be called after sigma_
 				     // and is_diff_map has been set
@@ -2218,6 +2229,9 @@ public:        //                      public
    int get_history_index() const;
    void turn_off_backup() { backup_this_molecule = 0; }
    void turn_on_backup()  { backup_this_molecule = 1; }
+   // call this after renaming atoms (see coot::util::atom_name_tracker_t)
+   void follow_atom_renames(const coot::util::atom_renames_t &renames);
+
    int apply_undo(const std::string &cwd);
    int apply_redo(const std::string &cwd);
    // Called from outside, if there is a backup file more recent
