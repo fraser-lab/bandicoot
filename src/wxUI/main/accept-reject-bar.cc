@@ -32,16 +32,17 @@ public:
    }
 private:
    wxString name, value;
-   wxColour colour = palette::face();
+   wxColour colour;   // none: the face shows
 
    void paint() {
       wxPaintDC dc(this);
       wxRect r = GetClientRect();
       dc.SetPen(wxPen(wxColour(0x4d, 0x4d, 0x4d)));
-      dc.SetBrush(wxBrush(colour));
+      wxColour fill = colour.IsOk() ? colour : palette::face();
+      dc.SetBrush(wxBrush(fill));
       dc.DrawRectangle(r);
       // dark text on light colours, light text on dark ones
-      double lum = (0.299 * colour.Red() + 0.587 * colour.Green() + 0.114 * colour.Blue()) / 255.0;
+      double lum = (0.299 * fill.Red() + 0.587 * fill.Green() + 0.114 * fill.Blue()) / 255.0;
       dc.SetTextForeground(lum < 0.5 ? *wxWHITE : *wxBLACK);
       wxFont small = GetFont();
       small.SetPointSize(9);

@@ -7,5 +7,5 @@
 
 #ifndef BANDICOOT_VERSION_H
 #define BANDICOOT_VERSION_H
-#define BANDICOOT_VERSION "0.3.2.0"
+#define BANDICOOT_VERSION "0.3.2.1"
 #endif

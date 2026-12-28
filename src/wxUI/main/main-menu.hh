@@ -53,6 +53,8 @@ struct MainMenuHooks {
 };
 
 wxMenuBar *build_main_menu(const MainMenuHooks &hooks);
+// Gives the items their icons again, for a change of appearance.
+void refresh_main_menu_icons();
 
 } // namespace wxui
 

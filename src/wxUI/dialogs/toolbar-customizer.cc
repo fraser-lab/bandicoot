@@ -45,7 +45,7 @@ void draw_tile(wxDC &dc, const wxRect &r, const ToolbarCustomizer::Item &item, b
    wxRect box(r.x + (r.width - icon_points) / 2, r.y + 6, icon_points, icon_points);
    if (item.icon.IsOk()) {
       wxBitmap b = item.icon.GetBitmapFor(for_scale);
-      if (dimmed) b = b.ConvertToDisabled();
+      if (dimmed) b = b.ConvertToDisabled(palette::disabled_icon_brightness());
       dc.DrawBitmap(b, box.x, box.y, true);
    }
    dc.SetTextForeground(text);

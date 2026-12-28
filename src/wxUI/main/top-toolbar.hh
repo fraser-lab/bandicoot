@@ -43,6 +43,8 @@ struct TopToolbarTool {
 };
 std::vector<TopToolbarTool> top_toolbar_tools();
 void set_top_toolbar_tool_shown(const std::string &id, bool shown);
+// Gives the tools their icons again, for a change of appearance.
+void refresh_top_toolbar_icons();
 // Style, icon size and tools back to Bandicoot's defaults.
 void reset_top_toolbar();
 

@@ -227,7 +227,8 @@ void text_window(wxWindow *parent, wxDialog *&shown, const wxString &title,
       tabs->AddPage(t, tab);
       col->Add(tabs, 1, wxEXPAND | wxALL, 8);
    }
-   t->SetBackgroundColour(*wxWHITE);
+   t->SetBackgroundColour(palette::field());
+   t->SetForegroundColour(palette::text());
    BevelButton *close = dialog_button(d, "Close", "stock-menu-close.png");
    close->Bind(wxEVT_BUTTON, [d](wxCommandEvent &) { d->Close(); });
    wxBoxSizer *row = new wxBoxSizer(wxHORIZONTAL);

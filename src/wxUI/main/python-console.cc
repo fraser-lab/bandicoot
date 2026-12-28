@@ -14,6 +14,8 @@
 #include <wx/textctrl.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace wxui {
 
@@ -80,15 +82,26 @@ public:
 
    static PythonConsole *shown;
 
+   // the output already there, in the colours of the appearance now in use
+   void recolour_output() {
+      output->SetStyle(0, output->GetLastPosition(), wxTextAttr(palette::text()));
+      for (const auto &e : errors)
+         output->SetStyle(e.first, e.second, wxTextAttr(palette::text_error()));
+      output->SetDefaultStyle(wxTextAttr(palette::text()));
+   }
+
 private:
    wxTextCtrl *editor;
    wxTextCtrl *output;
+   std::vector<std::pair<long, long>> errors;   // where they are in the output
 
    // Errors in red; the pane follows the end.
    void append(const wxString &text, bool is_error) {
-      output->SetDefaultStyle(wxTextAttr(is_error ? *wxRED : *wxBLACK));
+      long start = output->GetLastPosition();
+      output->SetDefaultStyle(wxTextAttr(is_error ? palette::text_error() : palette::text()));
       output->AppendText(text);
-      output->SetDefaultStyle(wxTextAttr(*wxBLACK));
+      output->SetDefaultStyle(wxTextAttr(palette::text()));
+      if (is_error) errors.push_back({ start, output->GetLastPosition() });
       output->ShowPosition(output->GetLastPosition());
    }
 
@@ -129,6 +142,10 @@ void show_python_console(wxWindow *parent) {
    PythonConsole::shown = c;
    c->CentreOnParent();
    c->Show();
+}
+
+void refresh_python_console_colours() {
+   if (PythonConsole::shown) PythonConsole::shown->recolour_output();
 }
 
 } // namespace wxui

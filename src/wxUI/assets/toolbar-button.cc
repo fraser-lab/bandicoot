@@ -66,7 +66,7 @@ void ToolbarButton::draw(wxDC &dc, const wxRect &rect) {
    wxBitmap bmp;
    if (shows_icon()) {
       bmp = icon.GetBitmapFor(this);
-      if (! IsEnabled()) bmp = bmp.ConvertToDisabled();
+      if (! IsEnabled()) bmp = bmp.ConvertToDisabled(palette::disabled_icon_brightness());
    }
    wxSize bs = bmp.IsOk() ? bmp.GetLogicalSize() : wxSize(0, 0);
 

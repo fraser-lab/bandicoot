@@ -148,17 +148,27 @@ const std::map<std::string, const char *> submenu_icons = {
    { "Temp. fact. variance analysis", "temperature.svg" },
 };
 
-wxBitmapBundle menu_icon(const std::map<std::string, const char *> &table, const std::string &key) {
+// the items with icons, to give them again when the appearance changes
+std::vector<std::pair<wxMenuItem *, const char *>> items_with_icons;
+
+const char *icon_file(const std::map<std::string, const char *> &table, const std::string &key) {
    auto it = table.find(key);
-   return it == table.end() ? wxBitmapBundle() : icon(it->second, wxSize(16, 16));
+   return it == table.end() ? nullptr : it->second;
+}
+
+void give_icon(wxMenuItem *mi, const char *file) {
+   if (! file) return;
+   wxBitmapBundle b = icon(file, wxSize(16, 16));
+   if (! b.IsOk()) return;
+   mi->SetBitmap(b);
+   items_with_icons.push_back({ mi, file });
 }
 
 // a submenu with its icon, which has to be set before it is appended
 void append_submenu(wxMenu *menu, wxMenu *sub, const std::string &label) {
    wxMenuItem *mi = new wxMenuItem(menu, wxID_ANY, menu_label(label), wxEmptyString,
                                    wxITEM_NORMAL, sub);
-   wxBitmapBundle b = menu_icon(submenu_icons, label);
-   if (b.IsOk()) mi->SetBitmap(b);
+   give_icon(mi, icon_file(submenu_icons, label));
    menu->Append(mi);
 }
 
@@ -218,10 +228,8 @@ void fill(wxMenu *menu, const std::vector<MenuEntry> &entries, const std::string
          wxItemKind kind = e.kind == Kind::Check ? wxITEM_CHECK
                          : e.kind == Kind::Radio ? wxITEM_RADIO : wxITEM_NORMAL;
          wxMenuItem *mi = new wxMenuItem(menu, wxID_ANY, menu_label(e.label), wxEmptyString, kind);
-         if (kind == wxITEM_NORMAL) {
-            wxBitmapBundle b = menu_icon(item_icons, e.action);
-            if (b.IsOk()) mi->SetBitmap(b);
-         }
+         if (kind == wxITEM_NORMAL)
+            give_icon(mi, icon_file(item_icons, e.action));
          menu->Append(mi);
          if (kind != wxITEM_NORMAL) mi->Check(e.checked);
          (*ids)[mi->GetId()] = Selection{ e.action, here };
@@ -519,6 +527,11 @@ const std::vector<MenuEntry> entries = {
 
 const std::vector<MenuEntry> &main_menu_entries() {
    return entries;
+}
+
+void refresh_main_menu_icons() {
+   for (const auto &i : items_with_icons)
+      i.first->SetBitmap(icon(i.second, wxSize(16, 16)));
 }
 
 wxMenuBar *build_main_menu(const MainMenuHooks &hooks) {

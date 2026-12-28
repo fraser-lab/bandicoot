@@ -37,13 +37,13 @@ public:
          in.y += strip;
          in.height -= strip;
          dc.SetPen(*wxTRANSPARENT_PEN);
-         dc.SetBrush(wxBrush(colour));
+         dc.SetBrush(wxBrush(colour.IsOk() ? colour : palette::face()));
          dc.DrawRectangle(in);
       });
    }
    void set_colour(const wxColour &c) { colour = c; Refresh(); }
 private:
-   wxColour colour = palette::face();
+   wxColour colour;   // none: the face shows
 };
 
 } // namespace

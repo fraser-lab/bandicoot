@@ -16,7 +16,9 @@ void set_icon_directory(const wxString &dir);
 
 // An empty bundle when the file is missing (noted on the terminal). The size is
 // multiplied by the desktop's scale where the toolkit does not scale icons
-// itself (GTK 2 on a scaled Linux desktop).
+// itself (GTK 2 on a scaled Linux desktop). An SVG icon suits the appearance,
+// light or dark, in use when it is drawn; native controls keep the image they
+// were given, so they are given the icon again when the appearance changes.
 wxBitmapBundle icon(const wxString &file_name, const wxSize &size);
 
 // A size in points as the icons above are made: multiplied by that scale.

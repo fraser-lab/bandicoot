@@ -74,7 +74,8 @@ wxTextCtrl *text_box(wxWindow *parent, const wxString &text, bool wrap) {
    long style = wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2;
    if (! wrap) style |= wxTE_DONTWRAP | wxHSCROLL;
    wxTextCtrl *t = new wxTextCtrl(parent, wxID_ANY, text, wxDefaultPosition, wxDefaultSize, style);
-   t->SetBackgroundColour(*wxWHITE);
+   t->SetBackgroundColour(palette::field());
+   t->SetForegroundColour(palette::text());
    return t;
 }
 
@@ -106,7 +107,9 @@ public:
                    wxTE_RICH2 | wxBORDER_NONE) {
       if (p.fixed_width)
          SetFont(wxFont(wxFontInfo(GetFont().GetPointSize()).Family(wxFONTFAMILY_TELETYPE)));
+      // the pale section colours are the same in either appearance, so the text is too
       SetBackgroundColour(wxColour(p.red, p.green, p.blue));
+      SetForegroundColour(*wxBLACK);
       set_text(p.text);
    }
 

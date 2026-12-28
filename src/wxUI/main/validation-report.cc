@@ -42,8 +42,8 @@ private:
    void marker(wxDC &dc, float percent, int row, bool filled) const {
       int w = FromDIP(marker_w), h = FromDIP(marker_h);
       int y = bar_top(row) + (FromDIP(bar_h) - h) / 2;
-      dc.SetPen(wxPen(palette::text(), FromDIP(2)));
-      dc.SetBrush(filled ? wxBrush(palette::text()) : wxBrush(*wxWHITE));
+      dc.SetPen(wxPen(*wxBLACK, FromDIP(2)));
+      dc.SetBrush(filled ? wxBrush(*wxBLACK) : wxBrush(*wxWHITE));
       dc.DrawRectangle(x_for(percent) - w / 2, y, w, h);
    }
 
@@ -51,7 +51,7 @@ private:
       wxAutoBufferedPaintDC dc(this);
       dc.SetBackground(wxBrush(*wxWHITE));
       dc.Clear();
-      dc.SetTextForeground(palette::text());
+      dc.SetTextForeground(*wxBLACK);
       wxFont base = GetFont();
       int bx = FromDIP(bar_x), bw = FromDIP(bar_w), bh = FromDIP(bar_h);
 
@@ -83,7 +83,7 @@ private:
       }
 
       // the line through the markers for all structures, then the markers
-      dc.SetPen(wxPen(palette::text(), FromDIP(2)));
+      dc.SetPen(wxPen(*wxBLACK, FromDIP(2)));
       int previous = -1;
       for (size_t i = 0; i < metrics.size(); i++) {
          if (metrics[i].absolute < 0) continue;
@@ -108,8 +108,8 @@ private:
 
       dc.SetFont(base);
       int ky = y + FromDIP(24), kw = FromDIP(marker_w), kh = FromDIP(14);
-      dc.SetPen(wxPen(palette::text(), FromDIP(2)));
-      dc.SetBrush(wxBrush(palette::text()));
+      dc.SetPen(wxPen(*wxBLACK, FromDIP(2)));
+      dc.SetBrush(wxBrush(*wxBLACK));
       dc.DrawRectangle(bx, ky, kw, kh);
       dc.DrawText("Percentile relative to all X-ray structures", bx + kw + FromDIP(8), ky);
       ky += FromDIP(20);

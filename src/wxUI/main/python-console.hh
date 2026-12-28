@@ -13,6 +13,8 @@ namespace wxui {
 
 // Opens the console, or brings the open one forward.
 void show_python_console(wxWindow *parent);
+// Recolours the open console's output, for a change of appearance.
+void refresh_python_console_colours();
 
 } // namespace wxui
 

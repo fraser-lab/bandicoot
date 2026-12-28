@@ -64,6 +64,8 @@
 #include "wxUI/main/delete-waters.hh"
 #include "wxUI/main/lidia-window.hh"
 #include "wxUI/main/sidebar.hh"
+#include "wxUI/main/python-console.hh"
+#include "wxUI/assets/appearance.hh"
 #include "wxUI/assets/icons.hh"
 #include "wxUI/dialogs/window-placement.hh"
 
@@ -502,6 +504,11 @@ public:
 #endif
 
       wxui::set_icon_directory(wxString::FromUTF8(bandicoot_core_pixmaps_dir()));
+      wxui::follow_appearance([]() {
+         wxui::refresh_main_menu_icons();
+         wxui::refresh_top_toolbar_icons();
+         wxui::refresh_python_console_colours();
+      });
 
       wxui::MainMenuHooks hooks;
       hooks.has_capability = [](const std::string &c) { return bandicoot_core_has_capability(c); };

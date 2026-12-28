@@ -68,7 +68,7 @@ void BevelButton::draw(wxDC &dc, const wxRect &rect) {
    }
    // icon and label centred together
    wxBitmap bmp = icon.GetBitmapFor(this);
-   if (! IsEnabled()) bmp = bmp.ConvertToDisabled();
+   if (! IsEnabled()) bmp = bmp.ConvertToDisabled(palette::disabled_icon_brightness());
    wxSize b = bmp.GetLogicalSize();
    wxSize t = dc.GetMultiLineTextExtent(GetLabel());
    int gap = GetLabel().empty() ? 0 : icon_gap;   // an icon alone is centred

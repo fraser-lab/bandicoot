@@ -679,6 +679,8 @@ if UI_WX
 	wxUI/assets/chart-canvas.hh  \
 	wxUI/assets/chart-canvas.cc  \
 	wxUI/assets/palette.hh       \
+	wxUI/assets/appearance.hh    \
+	wxUI/assets/appearance.cc    \
 	wxUI/assets/bevel.hh         \
 	wxUI/assets/bevel.cc         \
 	wxUI/assets/button-base.hh   \

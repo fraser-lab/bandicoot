@@ -287,7 +287,7 @@ ChartCanvas::item_id ChartCanvas::hit_test(const wxPoint2DDouble &p) const {
 void ChartCanvas::on_paint(wxPaintEvent &) {
 
    wxAutoBufferedPaintDC dc(this);
-   dc.SetBackground(wxBrush(GetBackgroundColour()));
+   dc.SetBackground(*wxWHITE_BRUSH);   // in either appearance: chart colours are chosen for white
    dc.Clear();
 
    std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::CreateFromUnknownDC(dc));

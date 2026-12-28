@@ -58,7 +58,7 @@ const std::vector<ToolbarEntry> optional_entries = {
    { "hydrogen_toggle",        "Toggle Hydrogens",    "hydrogen-toggle.svg",              "bandicoot_action_hydrogen_apply",         true,  true, "hydrogen-toggle-on.svg" },
    { "full_screen_toggle",     "Full Screen",         "reset-view-32.svg",       "bandicoot_action_full_screen_apply",      true,  false },
    { "interactive_dots_toggle","Interactive Dots",    "probe-clash.svg",         "bandicoot_action_interactive_dots_apply", true,  false, "probe-clash-on.svg" },
-   { "clear_labels",           "Clear Labels",        "clear_labels.png",        "bandicoot_action_clear_labels",           false, false, nullptr, "Clear All Labels" },
+   { "clear_labels",           "Clear Labels",        "clear_labels.svg",        "bandicoot_action_clear_labels",           false, false, nullptr, "Clear All Labels" },
    { "session_recording_toggle", "Session Recording",   "session-recording-off.svg", "bandicoot_action_session_recording_apply", true,  false,
      "session-recording-on.svg", "Start Session Recording", "Stop Session Recording" }
 };
@@ -146,6 +146,7 @@ public:
    }
    void set_shown(const std::string &id, bool on);
    void reset();
+   void refresh_icons();
 
 private:
    wxFrame *frame;
@@ -241,6 +242,15 @@ void TopToolbar::reset() {
    icon_points = default_icon_points;
    bandicoot_core_save_top_toolbar_icon_size(icon_points);
    set_layout(default_layout);
+}
+
+void TopToolbar::refresh_icons() {
+   wxToolBar *tb = frame->GetToolBar();
+   if (! tb) return;
+   for (const auto &i : ids) {
+      const ToolbarEntry &e = *i.second;
+      tb->SetToolNormalBitmap(i.first, state_icon(e, e.toggle && toggled[e.id]));
+   }
 }
 
 void TopToolbar::show_menu() {
@@ -342,6 +352,10 @@ std::vector<TopToolbarTool> top_toolbar_tools() {
 
 void set_top_toolbar_tool_shown(const std::string &id, bool shown) {
    if (toolbar) toolbar->set_shown(id, shown);
+}
+
+void refresh_top_toolbar_icons() {
+   if (toolbar) toolbar->refresh_icons();
 }
 
 void reset_top_toolbar() {

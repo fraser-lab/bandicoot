@@ -525,7 +525,7 @@ private:
       wxWindow *cb = content->GetStaticBox();
       wxScrolledWindow *list = new wxScrolledWindow(cb, wxID_ANY, wxDefaultPosition, wxSize(-1, 260),
                                                     wxVSCROLL | wxBORDER_THEME);
-      list->SetBackgroundColour(*wxWHITE);
+      list->SetBackgroundColour(palette::field());
       list->SetScrollRate(0, 10);
       wxBoxSizer *items = new wxBoxSizer(wxVERTICAL);
       std::vector<wxCheckBox *> boxes;
@@ -654,7 +654,7 @@ private:
       wxWindow *cb = content->GetStaticBox();
       wxScrolledWindow *list = new wxScrolledWindow(cb, wxID_ANY, wxDefaultPosition, wxSize(-1, 260),
                                                     wxVSCROLL | wxBORDER_THEME);
-      list->SetBackgroundColour(*wxWHITE);
+      list->SetBackgroundColour(palette::field());
       list->SetScrollRate(0, 10);
       wxBoxSizer *items = new wxBoxSizer(wxVERTICAL);
       std::vector<std::pair<std::string, wxCheckBox *>> boxes;

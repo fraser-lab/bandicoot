@@ -261,7 +261,7 @@ public:
 
       info = new wxScrolledWindow(split, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                   wxVSCROLL | wxBORDER_SUNKEN);
-      info->SetBackgroundColour(*wxWHITE);
+      info->SetBackgroundColour(palette::field());
       info->SetScrollRate(0, 10);
       split->SplitHorizontally(upper, info, -170);
 
